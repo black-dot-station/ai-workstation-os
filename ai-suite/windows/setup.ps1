@@ -1,0 +1,224 @@
+﻿<#
+.SYNOPSIS
+    Installs the local AI suite (aisearch, aidiag, aitext, ainotify, aisetup), Ollama and the
+    models, and starts the suite at sign-in.
+.DESCRIPTION
+    The AI is required: this build of Atlas turns off Windows features that the suite
+    replaces, and the Atlas package refuses to install until the AI is ready. So every step
+    here either succeeds or stops the setup with an error; nothing is skipped.
+
+    Normally start.ps1 (Start-Here.cmd) runs this before Atlas. To run it by hand, as the
+    user who will use the PC:
+        powershell -ExecutionPolicy Bypass -File windows\setup.ps1
+    It is safe to run again: each step skips what is already done.
+
+    The AI runs in Ollama on this PC's NVIDIA GPU. To use Ollama on another PC instead, set
+    the user environment variable AISUITE_LLM_URL (e.g. http://192.168.1.20:11434) first;
+    that PC then needs both models.
+#>
+param(
+    [string]$Model = 'bonsai-2:27b', # LLM for aidiag, aitext and aisetup (8.3 GB)
+    [string]$EmbedModel = 'bge-m3',  # embedding model for aisearch (1.2 GB)
+    [switch]$Unattended,             # no questions: every answer is yes (start.ps1 uses this)
+    [switch]$NoTasks,                # don't register the scheduled tasks
+    [switch]$NoStart                 # register the tasks but don't start them now
+)
+
+. (Join-Path $PSScriptRoot 'common.ps1')
+Set-Location $SuiteRoot
+Write-Host (T 'AI suite setup: {path}' @{ path = $SuiteRoot }) -ForegroundColor White
+
+function Stop-Setup([string]$Message) {
+    Write-Host "  XX  $Message" -ForegroundColor Red
+    Write-Host (T 'The setup stopped. Fix the problem above and run it again; finished steps are skipped.') -ForegroundColor Red
+    exit 1
+}
+
+function Ask([string]$Question) { if ($Unattended) { return $true } return Confirm-Choice $Question }
+
+if ($SuiteRoot -match '\s') {
+    Stop-Setup (T 'The folder path contains a space. Move the folder somewhere without spaces (e.g. C:\aisuite) and run it again.')
+}
+
+# ---------------------------------------------------------------------------
+Write-Step (T '1/7 NVIDIA GPU')
+# AISUITE_LLM_URL pointing at another PC: the AI runs there, and this PC needs no GPU or Ollama.
+$LlmUrl = Get-LlmUrl
+$RemoteLlm = -not (Test-LocalUrl $LlmUrl)
+$smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+if ($smi) {
+    $gpu = & nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
+    Write-Ok "$gpu"
+} elseif ($RemoteLlm) {
+    Write-Ok (T 'The AI runs on another PC ({url}, AISUITE_LLM_URL); this PC''s GPU isn''t used.' @{ url = $LlmUrl })
+} else {
+    Stop-Setup (T 'nvidia-smi was not found. Install the NVIDIA driver first: the AI runs on the GPU, and on the CPU it would be far too slow.')
+}
+
+# ---------------------------------------------------------------------------
+Write-Step (T '2/7 uv (Python and packages)')
+$uv = Find-Uv
+if (-not $uv) {
+    Write-Host ('  ' + (T 'uv is not installed. It is installed with the official installer (https://astral.sh/uv/install.ps1).'))
+    if (-not (Ask (T 'Install uv?'))) { Stop-Setup (T 'uv is required.') }
+    Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression
+    $uv = Find-Uv
+    if (-not $uv) { Stop-Setup (T 'uv is still missing after installing it. Run this again in a new PowerShell window.') }
+}
+Write-Ok (& $uv --version)
+
+# ---------------------------------------------------------------------------
+Write-Step (T '3/7 Python and packages')
+& $uv python install 3.12
+if ($LASTEXITCODE -ne 0) { Stop-Setup (T 'Python 3.12 could not be installed.') }
+$syncArgs = @('sync', '--all-packages', '--extra', 'docs')
+if (Test-Path (Join-Path $SuiteRoot 'uv.lock')) { $syncArgs += '--locked' }
+& $uv @syncArgs
+if ($LASTEXITCODE -ne 0) { Stop-Setup (T 'The packages could not be installed. Check the error above.') }
+# python.exe, not pythonw.exe: PowerShell doesn't wait for a windowed program's exit code.
+$tk = & $uv run --no-sync python -c "import tkinter; print('tk-ok')"
+if ($tk -ne 'tk-ok') { Stop-Setup (T 'tkinter is missing, so the hotkey and notification windows can''t open.') }
+
+# ---------------------------------------------------------------------------
+Write-Step (T '4/7 Ollama (runs every AI model: text {model}, search {embed})' @{ model = $Model; embed = $EmbedModel })
+if ((Get-LlmApi) -ne 'ollama') {
+    Stop-Setup (T 'AISUITE_API is set to {api}. This build needs Ollama; remove AISUITE_API and run this again.' @{ api = (Get-LlmApi) })
+}
+if (-not $RemoteLlm) {
+    $ollama = Get-Command ollama -ErrorAction SilentlyContinue
+    if (-not $ollama) {
+        Write-Host ('  ' + (T 'Ollama is not installed. It is installed now (winget, or the installer from ollama.com).'))
+        if (-not (Ask (T 'Install Ollama?'))) { Stop-Setup (T 'Ollama is required.') }
+        if (Get-Command winget -ErrorAction SilentlyContinue) {
+            winget install --id Ollama.Ollama -e --silent --accept-package-agreements --accept-source-agreements
+        }
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+        $ollama = Get-Command ollama -ErrorAction SilentlyContinue
+        if (-not $ollama) {
+            $installer = Join-Path $env:TEMP 'OllamaSetup.exe'
+            Invoke-WebRequest -Uri 'https://ollama.com/download/OllamaSetup.exe' -OutFile $installer -UseBasicParsing
+            Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -Wait
+            Remove-Item $installer -ErrorAction SilentlyContinue
+            $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+            $ollama = Get-Command ollama -ErrorAction SilentlyContinue
+            if (-not $ollama) {
+                $candidate = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+                if (Test-Path $candidate) { $ollama = Get-Item $candidate }
+            }
+        }
+        if (-not $ollama) { Stop-Setup (T 'Ollama could not be installed. Install it from https://ollama.com/download and run this again.') }
+    }
+    $ollamaExe = if ($ollama.Source) { $ollama.Source } else { $ollama.FullName }
+    if ($null -eq (Get-OllamaModels $LlmUrl)) {
+        # Right after installing, the Ollama server may not be running yet.
+        Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden
+        for ($i = 0; $i -lt 30 -and $null -eq (Get-OllamaModels $LlmUrl); $i++) { Start-Sleep -Seconds 1 }
+    }
+}
+$have = Get-OllamaModels $LlmUrl
+if ($null -eq $have) { Stop-Setup (T 'Ollama at {url} doesn''t answer. Start Ollama and run this again.' @{ url = $LlmUrl }) }
+foreach ($m in @($Model, $EmbedModel)) {
+    if (Test-ModelPresent $have $m) { Write-Ok (T '{model} is ready' @{ model = $m }); continue }
+    if ($RemoteLlm) { Stop-Setup (T '{url} doesn''t have {model}. Run "ollama pull {model}" on that PC.' @{ url = $LlmUrl; model = $m }) }
+    Write-Host ('  ' + (T 'Downloading {model}…' @{ model = $m }))
+    & $ollamaExe pull $m
+    if ($LASTEXITCODE -ne 0 -or -not (Test-ModelPresent (Get-OllamaModels $LlmUrl) $m)) {
+        Stop-Setup (T '{model} could not be downloaded. Check the connection and run this again.' @{ model = $m })
+    }
+    Write-Ok (T '{model} is ready' @{ model = $m })
+}
+# One setting for every tool that uses the LLM (aidiag, aitext, aisetup).
+[Environment]::SetEnvironmentVariable('AISUITE_MODEL', $Model, 'User')
+$env:AISUITE_MODEL = $Model
+Write-Ok (T 'The text AI is {model} (user environment variable AISUITE_MODEL)' @{ model = $Model })
+
+# ---------------------------------------------------------------------------
+Write-Step (T '5/7 Settings')
+$searchConfig = Join-Path $env:APPDATA 'aisearch\config.toml'
+if (-not (Test-Path $searchConfig)) {
+    & $uv run --no-sync aisearch init | Out-Null
+    if ($EmbedModel -ne 'bge-m3') {
+        (Get-Content $searchConfig -Raw -Encoding UTF8) -replace "(?m)^model = .*$", "model = '$EmbedModel'" |
+            Set-Content $searchConfig -Encoding UTF8 -NoNewline
+    }
+    Write-Ok (T 'Created the search settings: {path}' @{ path = $searchConfig })
+    Write-Host ('  ' + (T 'By default it searches Documents, Desktop and Downloads. Edit roots to change that.'))
+} else {
+    Write-Ok (T 'The search settings exist: {path}' @{ path = $searchConfig })
+}
+# Messages in this PC's language: languages without a shipped translation are translated once
+# by the AI that was just set up.
+& $uv run --no-sync python -m ailang generate
+if ($LASTEXITCODE -ne 0) { Write-Warn (T 'The messages could not be translated into this PC''s language; English is shown instead.') }
+$script:SuiteMessages = $null   # read the new translation from here on
+
+# ---------------------------------------------------------------------------
+Write-Step (T '6/7 Start at sign-in (Task Scheduler)')
+if ($NoTasks) {
+    Write-Warn (T '-NoTasks was given, so no tasks are registered.')
+} else {
+    New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name   # USERDOMAIN can be wrong (e.g. over SSH)
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `
+        -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
+    foreach ($task in $Tasks) {
+        $argument = "`"$Launcher`" $($task.Name) $($task.Module) $($task.Args)"
+        $action = New-ScheduledTaskAction -Execute $PythonW -Argument $argument -WorkingDirectory $SuiteRoot
+        switch ($task.Trigger) {
+            'logon' { $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user }
+            'daily' { $trigger = New-ScheduledTaskTrigger -Daily -At '03:00' }
+            'hourly' {
+                $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) `
+                    -RepetitionInterval (New-TimeSpan -Hours 1)
+            }
+        }
+        try {
+            Register-ScheduledTask -TaskPath $TaskPath -TaskName $task.Name -Action $action -Trigger $trigger `
+                -Principal $principal -Settings $settings -Description "aisuite: $($task.Label)" -Force | Out-Null
+            Write-Ok $task.Label
+        } catch {
+            Stop-Setup (T '{task} could not be registered: {error}' @{ task = $task.Label; error = $_.Exception.Message })
+        }
+    }
+    if (-not $NoStart) {
+        foreach ($task in $Tasks | Where-Object { $_.Trigger -eq 'logon' }) {
+            Start-ScheduledTask -TaskPath $TaskPath -TaskName $task.Name -ErrorAction SilentlyContinue
+        }
+        Write-Ok (T 'Started the three resident tools.')
+    }
+}
+
+# ---------------------------------------------------------------------------
+Write-Step (T '7/7 AI setup (talk about which features this PC needs)')
+if (Test-Path $AiSetupExe) {
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($path in $Shortcuts) {
+        $link = $shell.CreateShortcut($path)
+        $link.TargetPath = $AiSetupExe
+        $link.Arguments = '--pause'
+        $link.WorkingDirectory = $SuiteRoot
+        $link.Description = T 'Talk with the AI about which features this PC needs, and turn them back on'
+        $link.Save()
+    }
+    Write-Ok (T 'Added "AI setup" to the Start menu and the desktop')
+} else {
+    Stop-Setup (T '{path} is missing. Check the package install in step 3.' @{ path = $AiSetupExe })
+}
+
+Write-Host ''
+Write-Host (T 'The AI suite is set up.')
+Write-Host ('  ' + (T 'Search          http://127.0.0.1:8765/ (or the command: uv run aisearch search <what to find>)'))
+Write-Host ('  ' + (T 'Proofread       select text, Ctrl+Alt+P'))
+Write-Host ('  ' + (T 'Translate       select text, Ctrl+Alt+T'))
+Write-Host ('  ' + (T 'AI chat         Ctrl+Alt+Space (also about the screen and your own files; in place of Copilot)'))
+Write-Host ('  ' + (T 'Screen text     Ctrl+Alt+S, then drag around it (read, translate, explain)'))
+Write-Host ('  ' + (T 'History         Ctrl+Alt+V (clipboard history; the AI finds things by meaning)'))
+Write-Host ('  ' + (T 'Diagnosis       uv run aidiag check  /  uv run aidiag ask <symptom>'))
+Write-Host ('  ' + (T 'Notifications   bottom right; uv run ainotify wrap -- <command> tells you when it ends'))
+Write-Host ('  ' + (T 'AI setup        "AI setup" in the Start menu (turn features back on by talking)'))
+Write-Host ('  ' + (T 'Manage          powershell -File windows\aisuite.ps1 status|start|stop|logs'))
+Write-Host ('  ' + (T 'Logs            {path}' @{ path = $LogDir }))
+Write-Host ''
+Write-Host (T 'The first search index is built tonight at 3:00. To build it now: uv run aisearch index')
+exit 0

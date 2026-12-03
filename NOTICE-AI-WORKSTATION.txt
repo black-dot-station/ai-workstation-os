@@ -1,0 +1,28 @@
+AI Workstation OS (unofficial, based on AtlasOS)
+
+This is an unofficial derivative of AtlasOS (https://github.com/Atlas-OS/Atlas).
+It is not made, endorsed or supported by the Atlas team. Report problems with this build
+to this build's repository, not to Atlas.
+
+AtlasOS is licensed under the GNU General Public License v3.0 (LICENSE). This build is
+distributed under the same licence, with its full source in its repository.
+
+What this build changes:
+- Turns off more Windows features to free memory and disk for local AI on an NVIDIA GPU:
+  apply-memory-reduction, disable-ai-workstation-extras and apply-disk-reduction
+  (package/Executables/AtlasModules/Scripts/Tweaks/misc).
+- Adds a local AI suite (ai-suite) that replaces some of them: meaning search, diagnosis,
+  proofreading and translation hotkeys, AI chat about the screen and your files, screen
+  text reading, clipboard history and notifications. Every model runs in Ollama on the PC.
+- The AI is required: Start-Here.cmd sets it up before Atlas changes anything, and the
+  package refuses to install until the AI answers (Test-AtlasAiReady in Install-Atlas.ps1).
+- Before Atlas, a conversation with the local AI decides which of these cuts the PC keeps;
+  the package puts those back at the end of its install (apply-ai-keep-plan).
+- Messages follow the Windows display language; languages without a shipped translation
+  are translated once by the local AI during setup.
+- Different defaults in Atlas Manager: turning off hibernation, removing Microsoft Edge and
+  installing another browser are pre-selected. You can change each of them in Atlas Manager
+  before installing. Microsoft Defender stays by default, as in AtlasOS.
+
+Third-party software that Start-Here.cmd downloads under its own licence: uv, Python,
+Ollama, the AI models (bonsai-2:27b, bge-m3) and the official Atlas Manager 0.6.2.

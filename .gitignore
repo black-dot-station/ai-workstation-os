@@ -45,3 +45,6 @@ lab-output/
 
 # Rust build output of the desktop app
 app/target/
+
+# Distribution builds (tools/build/Build-AiDistribution.ps1)
+dist/

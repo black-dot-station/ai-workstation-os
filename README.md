@@ -1,3 +1,17 @@
+> [!IMPORTANT]
+> **AI Workstation OS is an unofficial derivative of AtlasOS.**
+> It is not made, endorsed or supported by the Atlas team; report problems here, not to Atlas.
+> It turns off more Windows features to free memory and disk for local AI on an NVIDIA GPU, and
+> replaces some of them with a local AI suite that runs in Ollama ([`ai-suite`](ai-suite/README.md)).
+> The AI is required: run `Start-Here.cmd` from the release download, which sets up the AI,
+> talks with you about which features to keep, then opens Atlas Manager. Changes and defaults:
+> [NOTICE-AI-WORKSTATION.txt](NOTICE-AI-WORKSTATION.txt). Licence: GPL-3.0, as AtlasOS.
+>
+> **AI Workstation OS は AtlasOS の非公式な派生版です（Atlasチームとは無関係です）。** NVIDIAのGPUで動くローカルAIのために、
+> Windowsの機能をさらに止め、その一部をローカルAI（Ollama）で補います。AIは必須です。
+> 配布ファイルの `Start-Here.cmd` を実行すると、AIの準備 → 残す機能の相談 → Atlas Manager の順に進みます。
+> 表示はWindowsの表示言語に合わせます。
+
 <h1 align="center">
   <a href="https://atlasos.net"><img src="https://gcore.jsdelivr.net/gh/Atlas-OS/branding@main/banners/banner-v3.png" alt="Atlas" width="800"></a>
 </h1>

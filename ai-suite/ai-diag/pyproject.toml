@@ -1,0 +1,22 @@
+[project]
+name = "aidiag"
+version = "0.1.0"
+description = "Diagnose a stripped-down Windows with rules and a local LLM: which change broke what"
+requires-python = ">=3.11,<3.14"
+dependencies = ["ailang"]
+
+[tool.uv.sources]
+ailang = { workspace = true }
+
+[project.scripts]
+aidiag = "aidiag.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

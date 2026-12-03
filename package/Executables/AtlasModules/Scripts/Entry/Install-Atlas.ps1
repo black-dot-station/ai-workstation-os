@@ -537,6 +537,41 @@ function Test-AtlasInstallRequirement {
     return $results
 }
 
+function Test-AtlasAiReady {
+    <#
+    .SYNOPSIS
+        Custom build: this build turns off Windows features that its local AI suite replaces,
+        so it installs only once the AI is ready. Start-Here.cmd sets the AI up before Atlas
+        changes anything and writes %ProgramData%\AtlasAI\ready.json; this checks that file and
+        that Ollama answers there with every model it names.
+    #>
+    param([string]$ReadyPath = (Join-Path -Path $env:ProgramData -ChildPath 'AtlasAI\ready.json'))
+
+    $name = 'Local AI ready'
+    $fail = { param($detail) [pscustomobject]@{ Name = $name; Passed = $false; Blocking = $true; Detail = $detail } }
+    if (-not (Test-Path -LiteralPath $ReadyPath -PathType Leaf)) {
+        return & $fail 'the AI setup has not run; run Start-Here.cmd first, it sets up Ollama and the models'
+    }
+    try {
+        $ready = [IO.File]::ReadAllText($ReadyPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        $python = Join-Path -Path ([string]$ready.suiteRoot) -ChildPath '.venv\Scripts\pythonw.exe'
+        if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
+            return & $fail "the AI suite is missing from '$($ready.suiteRoot)'; run Start-Here.cmd again"
+        }
+        $url = ([string]$ready.llmUrl).TrimEnd('/')
+        $tags = Invoke-RestMethod -Uri "$url/api/tags" -TimeoutSec 15 -UseBasicParsing
+        $have = @($tags.models | ForEach-Object { [string]$_.name })
+        $missing = @($ready.models | Where-Object { $have -notcontains [string]$_ -and $have -notcontains "$($_):latest" })
+        if ($missing.Count -gt 0) {
+            return & $fail "Ollama at $url doesn't have $($missing -join ', '); run Start-Here.cmd again"
+        }
+        return [pscustomobject]@{ Name = $name; Passed = $true; Blocking = $true; Detail = "Ollama at $url with $(@($ready.models) -join ', ')" }
+    }
+    catch {
+        return & $fail "Ollama didn't answer ($($_.Exception.Message)); start Ollama, or run Start-Here.cmd again"
+    }
+}
+
 function Test-AtlasWindowsUpdateInProgress {
     <#
     .SYNOPSIS
@@ -917,6 +952,7 @@ try {
             -WindowsSecurityConfirmed:$WindowsSecurityConfirmed `
             -Option $Option -ChooseAgain:($probe.Choices -ceq 'ChooseAgain') -Mode $probe.Mode -AtlasPackages $probe.AtlasPackages)
     $requirements += Test-AtlasWindowsUpdateInProgress -WindowsBuild ([int]$context.WindowsBuild)
+    $requirements += Test-AtlasAiReady
     $blocked = $false
     foreach ($requirement in $requirements) {
         if ($requirement.Passed) {

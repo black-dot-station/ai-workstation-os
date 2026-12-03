@@ -1,0 +1,22 @@
+[project]
+name = "ainotify"
+version = "0.1.0"
+description = "Notifications for the local AI tools without the Windows push notification service"
+requires-python = ">=3.11,<3.14"
+dependencies = ["ailang"]
+
+[tool.uv.sources]
+ailang = { workspace = true }
+
+[project.scripts]
+ainotify = "ainotify.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

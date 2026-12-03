@@ -1,0 +1,108 @@
+# ai-suite
+
+AtlasOSで止めたWindowsの機能を、手元のNVIDIA GPUで動かすAIで補う4つのツールと、止めた機能を会話で戻すセットアップアシスタントです。
+どれもPC内だけで動き、使っていないときはGPUのメモリを解放します。
+
+| ツール | 補うもの | 止めたもの |
+|---|---|---|
+| [aisearch](ai-search/README.md) 意味検索 | ファイルの検索 | Windows Search（索引作成） |
+| [aidiag](ai-diag/README.md) 診断 | 不具合の原因調べ | 診断ポリシーサービス（DPS、WDI） |
+| [aitext](ai-text/README.md) ホットキーのAI | 校正・翻訳、AIチャット（画面・自分のファイルにも質問）、画面の文字の読み取り、クリップボード履歴 | スペルチェック、Copilot、Windows OCR、クリップボード履歴（cbdhsvc） |
+| [ainotify](ai-notify/README.md) 通知 | 終了やエラーの知らせ | プッシュ通知サービス（WpnService） |
+| [aisetup](ai-setup/README.md) AIセットアップ | Atlasの前に残す機能を相談し、あとからも会話で戻す | （インストール前後の設定） |
+
+## 入れる順番（Atlasより先にAI）
+
+AIは必須です。このビルドのAtlasは、AIで補う前提でWindowsの機能を止めるので、AIの準備ができていないと入りません。
+
+1. Windowsを入れ、NVIDIAのドライバを入れます。`nvidia-smi` が動けば準備完了です。
+2. 配布フォルダの `Start-Here.cmd` を、使う人のアカウントで実行します（「管理者として実行」はしません）。
+   `windows\start.ps1` が次を順に進めます。Atlas Managerが動くまで、Windowsは何も変えません。
+
+   - A. このフォルダを `C:\aisuite` にコピーし、`setup.ps1 -Unattended` でAIを入れます（uv、Python、Ollama、モデル2つ）。どこかで失敗したらそこで止まります。もう一度実行すると、済んだところは飛ばします。
+   - B. AIと相談して、このビルドが止める機能のうち残すものを決めます（`aisetup plan`）。結果は `%ProgramData%\AtlasAI\plan.json` に保存します。
+   - C. Ollamaとモデルが応答するか確かめ、`%ProgramData%\AtlasAI\ready.json` を書きます。
+   - D. Atlas Manager 0.6.2 を、横にある `.atlaspkg` を指定して開きます。`AtlasManager.exe` が横になければGitHubから取得し、SHA-256を確かめます。
+3. Atlas Managerでインストールします。パッケージは `ready.json` を確かめ、AIが応答しなければ入りません。
+   インストールの最後に、相談で残すと決めた機能を元に戻します（`apply-ai-keep-plan`）。再起動したら完成で、AIのツールはサインイン時に起動します。
+
+`start.ps1` のオプション:
+- `-Keep bluetooth,printing`: 相談せずに残す機能を指定します（`''` で何も残さない）。一覧は `C:\aisuite\.venv\Scripts\aisetup.exe plan --list`。
+- `-Unattended`: 何も聞きません（`-Keep` が必要です）。
+- `-NoAtlas`: 準備だけして、Atlas Managerは開きません。
+- `-InstallDir <フォルダ>`: 既定は `C:\aisuite`（空白を含まない場所）。
+
+`setup.ps1` だけを手で実行することもできます（`powershell -ExecutionPolicy Bypass -File windows\setup.ps1`）。
+1. GPUとドライバを確認します（`AISUITE_LLM_URL` で別のPCのOllamaを使うときは不要）。
+2. uvがなければ入れます。
+3. Python 3.12とパッケージを入れます（小さいものだけで、PyTorchは使いません）。
+4. Ollamaがなければwinget（だめならollama.comのインストーラー）で入れ、文章のAI（既定 `bonsai-2:27b`、8.3GB）と検索のモデル（`bge-m3`、1.2GB）を取得します。AIのモデルはすべてOllamaで動きます。
+5. 検索の設定を作り、表示の言語に訳がなければローカルAIで訳します（下の「言語」）。
+6. タスクスケジューラの `\aisuite\` に自動起動を登録し、常駐する3つを起動します。
+7. スタートメニューとデスクトップに「AIセットアップ」を作ります（Atlasのあとで機能を変えるとき用）。
+
+オプション: `-Model <名前>`（文章のAI。ユーザー環境変数 `AISUITE_MODEL`）、`-EmbedModel <名前>`、`-Unattended`、`-NoTasks`、`-NoStart`。
+
+## 言語
+
+表示はWindowsの表示言語に合わせます。ソースは英語で、日本語の訳は同梱しています。
+ほかの言語は、セットアップのときにローカルAIが一度だけ訳し、`C:\aisuite\lang\` に保存します（`ailang generate`）。訳のないものは英語で出ます。
+AIへの指示は英語で書き、返事は表示言語で返すように頼みます。
+
+```powershell
+C:\aisuite\.venv\Scripts\python.exe -m ailang show                # 使う言語と探す訳
+C:\aisuite\.venv\Scripts\python.exe -m ailang generate --lang fr   # 訳を作る
+```
+
+ユーザー環境変数 `AISUITE_LANG`（例: `en`、`fr`、`pt-BR`）で言語を変えられます。
+
+## 登録されるもの
+
+| タスク | いつ | 何をする |
+|---|---|---|
+| `\aisuite\notify` | ログオン時 | 通知サーバー（127.0.0.1:8766）と、GPUの処理終了の見張り |
+| `\aisuite\search` | ログオン時 | 検索サーバー（http://127.0.0.1:8765/） |
+| `\aisuite\text` | ログオン時 | ホットキー: 校正 Ctrl+Alt+P、翻訳 Ctrl+Alt+T、AIチャット Ctrl+Alt+Space、画面の文字 Ctrl+Alt+S、クリップボード履歴 Ctrl+Alt+V |
+| `\aisuite\index` | 毎日3:00 | 変わったファイルだけ索引を更新 |
+| `\aisuite\diag` | 1時間ごと | 直近1時間を診断し、問題があれば通知 |
+
+コンソール画面を出さずに `pythonw` で動きます。出力は `%LOCALAPPDATA%\aisuite\logs\<タスク名>.log` に残ります。
+
+## 管理
+
+```powershell
+powershell -File windows\aisuite.ps1 status          # タスク、プロセスとメモリ、接続、読み込み中のモデル
+powershell -File windows\aisuite.ps1 restart
+powershell -File windows\aisuite.ps1 stop
+powershell -File windows\aisuite.ps1 logs -Log search
+```
+
+設定を変えたあとは `restart` を実行してください。
+
+## アンインストール
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1               # 止めて、タスクを削除
+powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1 -RemoveData   # 索引、履歴、ログ、訳、.venvも削除（確認あり）
+```
+
+「AIセットアップ」のショートカットも削除します。uv、Ollama、モデルは残ります。
+
+## メモリ
+
+- **AIのモデルはすべてOllama** が読み込み、使い終わると解放します。PyTorchは入れません。
+- **検索のモデル（bge-m3）** は、5分使わないと解放します。
+- **索引作り** は、ゲームなどがGPUを使っている間は待ちます。空きVRAMが少ないか、大きくGPUを使うプロセスがあるときです。
+- **LLM** はOllamaが読み込みます。使ったあと、診断は30秒、校正・翻訳は2分で解放します（`keep_alive`）。AIセットアップは終わるときにすぐ解放します。
+- **常駐する3つ** はモデルを持ちません。Windowsでの実際のメモリ量は `aisuite.ps1 status` で確認できます（まだ実測していません）。
+
+## 開発
+
+```bash
+uv sync --all-packages --extra docs
+uv run pytest
+```
+
+テストはWindows以外でも動きます。モデルの代わりに偽物を使います。表示は日本語（`AISUITE_LANG=ja`、`conftest.py`）で比べます。
+各パッケージの `locales/ja.json` は、そのパッケージの全メッセージを持つ必要があります（ほかの言語に訳す元になるため。テストで確かめます）。
+WindowsのAPI（ホットキー、クリップボード、tkinterの画面、PowerShellの収集）はテストに含まれていません。

@@ -1,0 +1,11 @@
+# One environment for the tools: aisearch, aidiag, aitext, ainotify and aisetup, and ailang
+# (their messages in the Windows display language).
+# Every model runs in Ollama, so there is no PyTorch here.
+[tool.uv.workspace]
+members = ["ai-lang", "ai-search", "ai-diag", "ai-text", "ai-notify", "ai-setup"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["ai-lang/tests", "ai-search/tests", "ai-diag/tests", "ai-text/tests", "ai-notify/tests", "ai-setup/tests"]

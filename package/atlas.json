@@ -104,7 +104,8 @@
       "options": [
         {
           "id": "disable-hibernation",
-          "label": "Turn off hibernation"
+          "label": "Turn off hibernation",
+          "default": true
         },
         {
           "id": "disable-power-saving",
@@ -129,11 +130,13 @@
         },
         {
           "id": "uninstall-edge",
-          "label": "Remove Microsoft Edge"
+          "label": "Remove Microsoft Edge",
+          "default": true
         },
         {
           "id": "install-another-browser",
-          "label": "Install a browser"
+          "label": "Install a browser",
+          "default": true
         }
       ]
     },

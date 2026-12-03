@@ -237,6 +237,11 @@
                 'register-user-upgrade'
                 'config-oem-information'
                 'create-shortcuts'
+                'apply-memory-reduction'
+                'disable-ai-workstation-extras'
+                'apply-disk-reduction'
+                # Last: puts back what the AI setup kept (after every cut above).
+                'apply-ai-keep-plan'
             )
         }
     )

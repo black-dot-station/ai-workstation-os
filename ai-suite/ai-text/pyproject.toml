@@ -1,0 +1,23 @@
+[project]
+name = "aitext"
+version = "0.1.0"
+description = "Hotkey helper with a local LLM: proofread, translate, chat about the screen or your files, read screen text, clipboard history"
+requires-python = ">=3.11,<3.14"
+dependencies = ["ailang", "aisearch", "numpy>=1.26", "pillow>=10"]
+
+[tool.uv.sources]
+ailang = { workspace = true }
+aisearch = { workspace = true }
+
+[project.scripts]
+aitext = "aitext.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

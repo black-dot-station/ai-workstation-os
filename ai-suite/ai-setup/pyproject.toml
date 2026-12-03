@@ -1,0 +1,21 @@
+[project]
+name = "aisetup"
+version = "0.1.0"
+description = "Post-install setup chat: a local LLM picks from Atlas's own toggles and the suite's settings, you confirm each step"
+requires-python = ">=3.11,<3.14"
+dependencies = ["ailang", "aidiag", "aisearch"]
+
+[project.scripts]
+aisetup = "aisetup.cli:main"
+
+[tool.uv.sources]
+ailang = { workspace = true }
+aidiag = { workspace = true }
+aisearch = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,26 @@
+[project]
+name = "aisearch"
+version = "0.1.0"
+description = "Local semantic file search with an Ollama embedding model, a replacement for Windows Search indexing"
+requires-python = ">=3.11,<3.14"
+dependencies = ["ailang", "numpy>=1.26"]
+
+[project.optional-dependencies]
+# Text extraction from PDF and Word files.
+docs = ["pypdf>=4.0", "python-docx>=1.1"]
+
+[tool.uv.sources]
+ailang = { workspace = true }
+
+[project.scripts]
+aisearch = "aisearch.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
