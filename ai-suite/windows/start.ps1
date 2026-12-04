@@ -42,6 +42,10 @@ function Stop-Start([string]$Message) {
 }
 
 Write-Host (T 'AtlasOS with local AI: setup') -ForegroundColor White
+$package = Get-AppPackageName
+if ($package) {
+    Stop-Start (T 'This window runs inside an app ({app}), where Windows keeps the files the setup writes away from everything else. Open Start-Here.cmd from File Explorer instead.' @{ app = $package })
+}
 Write-Host (T 'First the local AI is set up, then you decide with it which Windows features this PC keeps, and then Atlas Manager installs Atlas.')
 Write-Host (T 'This installs uv, Python, Ollama and the AI models (several GB to download). Nothing is changed on Windows until Atlas Manager runs.')
 if (-not $Unattended -and -not (Confirm-Choice (T 'Start?'))) { exit 1 }
@@ -78,7 +82,8 @@ $env:AISUITE_MODEL = $model
 # ---------------------------------------------------------------------------
 Write-Step (T 'B. Which features this PC keeps')
 $planArgs = @('plan', '--url', $llmUrl, '--model', $model)
-if ($PSBoundParameters.ContainsKey('Keep')) { $planArgs += @('--keep', $Keep) }
+# One argument: Windows PowerShell drops an empty one ('' = keep nothing) on its way to the program.
+if ($PSBoundParameters.ContainsKey('Keep')) { $planArgs += "--keep=$Keep" }
 elseif ($Unattended) { Stop-Start (T '-Unattended needs -Keep (the features to keep, or '''' for none).') }
 & $AiSetupExe @planArgs
 if ($LASTEXITCODE -ne 0) { Stop-Start (T 'No plan was saved.') }
@@ -148,4 +153,6 @@ catch { Start-Process -FilePath $manager -ArgumentList $managerArgs }
 Write-Host ''
 Write-Host (T 'Atlas Manager is opening with the package. Install it there: Atlas applies the features you chose to keep, and the PC restarts when it is done.')
 Write-Host (T 'After the restart the AI tools start at sign-in. "AI setup" in the Start menu changes the features later.')
+# This window closes now (Start-Here.cmd): left open, it keeps Atlas Manager from updating
+# Windows Terminal while it gets Windows ready.
 exit 0

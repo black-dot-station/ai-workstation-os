@@ -41,7 +41,7 @@ RISKY = {
 CUSTOM_SERVICES: dict[str, int] = {
     "WpnService": 2, "WpnUserService": 2, "cbdhsvc": 3, "CDPUserSvc": 2, "OneSyncSvc": 2,
     "DPS": 2, "WdiServiceHost": 3, "WdiSystemHost": 3, "TrkWks": 2, "DusmSvc": 2,
-    "XblAuthManager": 3, "XblGameSave": 3, "XboxNetApiSvc": 3, "XboxGipSvc": 3, "iphlpsvc": 2,
+    "XblAuthManager": 3, "XblGameSave": 3, "XboxNetApiSvc": 3, "XboxGipSvc": 3, "iphlpsvc": 2, "NcaSvc": 3,
     "SensorService": 3, "SensrSvc": 3, "SensorDataService": 3, "SCardSvr": 3, "ScDeviceEnum": 3,
     "CertPropSvc": 3, "stisvc": 3, "WSAIFabricSvc": 3, "WbioSrvc": 3, "RetailDemo": 3,
     "wisvc": 3, "SEMgrSvc": 3, "WalletService": 3, "PhoneSvc": 3,

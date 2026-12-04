@@ -105,14 +105,21 @@ $Shortcuts = @(
     (Join-Path ([Environment]::GetFolderPath('Desktop')) ((T 'AI setup') + '.lnk'))
 )
 
-# name, module and arguments, when it runs, what it is
+# name, module and arguments, when it runs, what it is. Local: only when Ollama runs on this PC.
 $Tasks = @(
+    @{ Name = 'ollama'; Module = 'aisetup.ollama_serve'; Args = ''; Trigger = 'logon'; Local = $true; Label = (T 'Ollama server, without a window') }
     @{ Name = 'notify'; Module = 'ainotify.cli'; Args = 'run'; Trigger = 'logon'; Label = (T 'Notifications (ainotify)') }
     @{ Name = 'search'; Module = 'aisearch.cli'; Args = 'serve'; Trigger = 'logon'; Label = (T 'Meaning search server (aisearch)') }
     @{ Name = 'text'; Module = 'aitext.cli'; Args = 'hotkeys'; Trigger = 'logon'; Label = (T 'Hotkeys: proofread, translate, AI chat, screen text, clipboard history (aitext)') }
     @{ Name = 'index'; Module = 'aisearch.cli'; Args = 'index'; Trigger = 'daily'; Label = (T 'Search index update (daily at 3:00)') }
     @{ Name = 'diag'; Module = 'aidiag.cli'; Args = 'check --hours 1 --notify'; Trigger = 'hourly'; Label = (T 'Diagnosis (hourly)') }
 )
+
+function Get-SuiteTasks {
+    <# The tasks this PC uses: the Ollama server task only when the AI runs on this PC. #>
+    $remote = -not (Test-LocalUrl (Get-LlmUrl))
+    return @($Tasks | Where-Object { -not ($_.Local -and $remote) })
+}
 
 function Write-Step([string]$Message) { Write-Host "`n== $Message" -ForegroundColor Cyan }
 function Write-Ok([string]$Message) { Write-Host "  OK  $Message" -ForegroundColor Green }
@@ -157,9 +164,54 @@ function Test-LocalUrl([string]$Url) {
 }
 
 function Get-OllamaModels([string]$Url) {
-    <# Model names Ollama at $Url has, or $null when it doesn't answer. #>
-    try { return @((Invoke-RestMethod -Uri "$Url/api/tags" -TimeoutSec 10 -UseBasicParsing).models | ForEach-Object { [string]$_.name }) }
+    <# Model names Ollama at $Url has (an empty list when it has none yet), or $null when it
+       doesn't answer. The comma keeps an empty list from being unrolled into $null, which would
+       read as "doesn't answer" right after Ollama is installed. #>
+    try { return , @((Invoke-RestMethod -Uri "$Url/api/tags" -TimeoutSec 10 -UseBasicParsing).models | ForEach-Object { [string]$_.name }) }
     catch { return $null }
+}
+
+function Get-OllamaExe {
+    <# ollama.exe on this PC, or $null. Looks where the installer puts it before PATH, because a
+       window opened before Ollama was installed has an old PATH. #>
+    $candidate = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+    if (Test-Path -LiteralPath $candidate) { return $candidate }
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+    $cmd = Get-Command ollama -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    return $null
+}
+
+function Stop-OllamaApp([int]$WaitSeconds = 0) {
+    <# This build runs the Ollama server itself, without a window (the \aisuite\ollama task).
+       Ollama's own app opens a chat window, starts at every sign-in and downloads updates in
+       the background, so it is closed and taken out of the startup folder. It stays installed
+       and can be opened from the Start menu. Right after installing, the installer starts the
+       app a moment later: -WaitSeconds waits for it. #>
+    for ($i = 0; $i -lt $WaitSeconds -and -not (Get-Process -Name 'ollama app' -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+    if ($WaitSeconds -gt 0) { Start-Sleep -Seconds 2 }   # it puts itself in the startup folder as it starts
+    Get-Process -Name 'ollama app' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Ollama.lnk'
+    if (Test-Path -LiteralPath $startup) { Remove-Item -LiteralPath $startup -Force -ErrorAction SilentlyContinue }
+}
+
+function Get-AppPackageName {
+    <# The packaged app (MSIX) this window runs inside, or $null. Inside one, writes to
+       %LOCALAPPDATA% and %APPDATA% go to the app's own private copy, so the setup and Atlas
+       Manager would put their files where nothing else finds them. #>
+    try {
+        if (-not ('AiSuite.AppModel' -as [type])) {
+            Add-Type -Namespace AiSuite -Name AppModel -MemberDefinition @'
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+public static extern int GetCurrentPackageFullName(ref int length, System.Text.StringBuilder name);
+'@
+        }
+        $length = 0
+        if ([AiSuite.AppModel]::GetCurrentPackageFullName([ref]$length, $null) -eq 15700) { return $null }   # APPMODEL_ERROR_NO_PACKAGE
+        $name = New-Object Text.StringBuilder ($length + 1)
+        [void][AiSuite.AppModel]::GetCurrentPackageFullName([ref]$length, $name)
+        return $name.ToString()
+    } catch { return $null }
 }
 
 function Test-ModelPresent([string[]]$Have, [string]$Model) {

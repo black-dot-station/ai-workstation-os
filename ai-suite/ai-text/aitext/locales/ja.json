@@ -69,5 +69,8 @@
   "{n} min ago": "{n}分前",
   "{n} h ago": "{n}時間前",
   "{n} d ago": "{n}日前",
-  "Drag a box around the part to read (Enter: the whole screen, Esc: cancel)": "読み取る所をドラッグで囲んでください（Enterで画面全体、Escでやめる）"
+  "Drag a box around the part to read (Enter: the whole screen, Esc: cancel)": "読み取る所をドラッグで囲んでください（Enterで画面全体、Escでやめる）",
+  "Another program already uses {keys}. The other AI hotkeys work. To use other keys, set the user environment variables AISUITE_KEY_PROOF, _TRANSLATE, _CHAT, _SCREEN or _CLIP (e.g. ctrl+alt+j) and sign in again.": "{keys} は、ほかのアプリがもう使っています。ほかのAIのキーは使えます。別のキーにするには、ユーザー環境変数 AISUITE_KEY_PROOF、_TRANSLATE、_CHAT、_SCREEN、_CLIP（例: ctrl+alt+j）を設定して、サインインし直してください。",
+  "Some AI hotkeys are off": "使えないAIのキーがあります",
+  "aitext: another program already uses these keys, so they are off: {keys}": "aitext: 次のキーはほかのアプリが使っているので、使えません: {keys}"
 }

@@ -102,6 +102,29 @@ def test_service_failures_link_to_disabled_dependency(snapshot):
     assert instance.fixes == ['reg add "HKLM\\SYSTEM\\CurrentControlSet\\Services\\WpnUserService" /v Start /t REG_DWORD /d 2 /f']
 
 
+def test_failures_from_before_atlas_disabled_the_service_are_not_problems(snapshot):
+    # Atlas finished at 10:30 (+09:00): the failure at 10:00 came while it was disabling things.
+    snapshot["atlas_changed"] = "2026-12-04T01:30:00+00:00"
+    failures = by_kind(analyse(snapshot), "service-failure")
+    assert not any("3b2c1" in f.title for f in failures)
+    notify = next(f for f in failures if "Notify Helper" in f.title)
+    assert notify.count == 1 and notify.last_seen.startswith("2026-12-04T11")   # this one came after
+    # Without a readable time the failures stay, as before.
+    snapshot["atlas_changed"] = "not a time"
+    assert any("3b2c1" in f.title for f in by_kind(analyse(snapshot), "service-failure"))
+
+
+def test_atlas_changed_is_the_newest_install_log(tmp_path):
+    import os
+    from aidiag.collect import atlas_changed_at
+    assert atlas_changed_at(tmp_path) is None
+    logs = tmp_path / "AtlasModules" / "Logs" / "install"
+    logs.mkdir(parents=True)
+    (logs / "a.log").write_text("x")
+    os.utime(logs / "a.log", (1_796_400_000, 1_796_400_000))
+    assert atlas_changed_at(tmp_path).startswith("2026-12-04T16:00:00")
+
+
 def test_tdr_crash_noise_and_tail(snapshot):
     analysis = analyse(snapshot)
     tdr = by_kind(analysis, "gpu-tdr")[0]

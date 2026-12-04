@@ -16,14 +16,17 @@ AtlasOSで止めたWindowsの機能を、手元のNVIDIA GPUで動かすAIで補
 AIは必須です。このビルドのAtlasは、AIで補う前提でWindowsの機能を止めるので、AIの準備ができていないと入りません。
 
 1. Windowsを入れ、NVIDIAのドライバを入れます。`nvidia-smi` が動けば準備完了です。
-2. 配布フォルダの `Start-Here.cmd` を、使う人のアカウントで実行します（「管理者として実行」はしません）。
+2. 配布フォルダの `Start-Here.cmd` を、使う人のアカウントで、エクスプローラーからダブルクリックします（「管理者として実行」はしません）。
    ダウンロードしたzipから展開した場合は「発行元を確認できませんでした」と警告が出るので、「実行」を押します。
+   ClaudeなどのアプリのMSIX版の中から動かすと、Windowsがファイルをそのアプリ用の場所に分けてしまうので、止まって案内します。
    `windows\start.ps1` が次を順に進めます。Atlas Managerが動くまで、Windowsは何も変えません。
 
    - A. このフォルダを `C:\aisuite` にコピーし、`setup.ps1 -Unattended` でAIを入れます（uv、Python、Ollama、モデル2つ）。どこかで失敗したらそこで止まります。もう一度実行すると、済んだところは飛ばします。
+     Ollamaは、アプリの窓を閉じ、サインイン時の自動起動（と裏での自動更新）を止めて、サーバーだけを窓なしで動かします（タスク `\aisuite\ollama`）。Ollamaのアプリはスタートメニューから開けます。
    - B. AIと相談して、このビルドが止める機能のうち残すものを決めます（`aisetup plan`）。結果は `%ProgramData%\AtlasAI\plan.json` に保存します。
    - C. Ollamaとモデルが応答するか確かめ、`%ProgramData%\AtlasAI\ready.json` を書きます。
    - D. Atlas Manager 0.6.2 を、横にある `.atlaspkg` を指定して開きます。`AtlasManager.exe` が横になければGitHubから取得し、SHA-256を確かめます。
+     うまくいくと、この黒い画面は自分で閉じます（開いたままだと、Atlas Managerの「準備」でWindows Terminalの更新が失敗するため）。失敗したときは開いたまま止まります。
 3. Atlas Managerでインストールします。パッケージは `ready.json` を確かめ、AIが応答しなければ入りません。
    インストールの最後に、相談で残すと決めた機能を元に戻します（`apply-ai-keep-plan`）。再起動したら完成で、AIのツールはサインイン時に起動します。
    新しいWindowsでは、Atlas Managerの画面は次のように進みます（VMで確認済み）。
@@ -31,6 +34,8 @@ AIは必須です。このビルドのAtlasは、AIで補う前提でWindowsの�
    - 設定の選択: 「追加オプション」の休止状態のオフ、Edgeの削除、ブラウザーのインストールは、公式のAtlas Managerでは最初は選ばれていません。必要なら自分でチェックします。
    - Windows セキュリティ: Defenderのスイッチ4つ（リアルタイム保護、クラウド提供の保護、サンプルの自動送信、改ざん防止）を一時的にオフにします。
    - インストール: 終わると再起動します。そのあとAtlas Managerが「保護をオンに戻してください」と出すので、Windows セキュリティでオンに戻します。
+   - AtlasはTeamsなどのアプリを消します（AtlasOSの標準の動き）。使うものは、あとで入れ直してください。
+   - 同じPCにほかのWindowsがあると、Atlasはディスクの掃除を飛ばします（ほかのWindowsのファイルに触らないため）。
 
 `start.ps1` のオプション:
 - `-Keep bluetooth,printing`: 相談せずに残す機能を指定します（`''` で何も残さない）。一覧は `C:\aisuite\.venv\Scripts\aisetup.exe plan --list`。
@@ -44,7 +49,7 @@ AIは必須です。このビルドのAtlasは、AIで補う前提でWindowsの�
 3. Python 3.12とパッケージを入れます（小さいものだけで、PyTorchは使いません）。
 4. Ollamaがなければwinget（だめならollama.comのインストーラー）で入れ、文章のAI（既定 `bonsai-2:27b`、8.3GB）と検索のモデル（`bge-m3`、1.2GB）を取得します。AIのモデルはすべてOllamaで動きます。
 5. 検索の設定を作り、表示の言語に訳がなければローカルAIで訳します（下の「言語」）。
-6. タスクスケジューラの `\aisuite\` に自動起動を登録し、常駐する3つを起動します。
+6. タスクスケジューラの `\aisuite\` に自動起動を登録し、常駐するもの（Ollamaのサーバーと3つのツール）を起動します。最初の検索の索引も、裏ですぐに作ります。
 7. スタートメニューとデスクトップに「AIセットアップ」を作ります（Atlasのあとで機能を変えるとき用）。
 
 オプション: `-Model <名前>`（文章のAI。ユーザー環境変数 `AISUITE_MODEL`）、`-EmbedModel <名前>`、`-Unattended`、`-NoTasks`、`-NoStart`。
@@ -66,9 +71,10 @@ C:\aisuite\.venv\Scripts\python.exe -m ailang generate --lang fr   # 訳を作�
 
 | タスク | いつ | 何をする |
 |---|---|---|
+| `\aisuite\ollama` | ログオン時 | Ollamaのサーバー（窓なし、http://127.0.0.1:11434）。別のPCのOllamaを使うときは登録しません |
 | `\aisuite\notify` | ログオン時 | 通知サーバー（127.0.0.1:8766）と、GPUの処理終了の見張り |
 | `\aisuite\search` | ログオン時 | 検索サーバー（http://127.0.0.1:8765/） |
-| `\aisuite\text` | ログオン時 | ホットキー: 校正 Ctrl+Alt+P、翻訳 Ctrl+Alt+T、AIチャット Ctrl+Alt+Space、画面の文字 Ctrl+Alt+S、クリップボード履歴 Ctrl+Alt+V |
+| `\aisuite\text` | ログオン時 | ホットキー: 校正 Ctrl+Alt+P、翻訳 Ctrl+Alt+T、AIチャット Ctrl+Alt+C、画面の文字 Ctrl+Alt+S、クリップボード履歴 Ctrl+Alt+V（ほかのアプリが使っているキーは飛ばして通知します。変え方は [ai-text](ai-text/README.md)） |
 | `\aisuite\index` | 毎日3:00 | 変わったファイルだけ索引を更新 |
 | `\aisuite\diag` | 1時間ごと | 直近1時間を診断し、問題があれば通知 |
 
@@ -93,6 +99,7 @@ powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1 -RemoveData   # �
 ```
 
 「AIセットアップ」のショートカットも削除します。uv、Ollama、モデルは残ります。
+Ollamaをまたサインイン時に動かしたいときは、スタートメニューからOllamaのアプリを開きます（アプリが自分でスタートアップに戻ります）。
 
 ## メモリ
 
@@ -100,7 +107,12 @@ powershell -ExecutionPolicy Bypass -File windows\uninstall.ps1 -RemoveData   # �
 - **検索のモデル（bge-m3）** は、5分使わないと解放します。
 - **索引作り** は、ゲームなどがGPUを使っている間は待ちます。空きVRAMが少ないか、大きくGPUを使うプロセスがあるときです。
 - **LLM** はOllamaが読み込みます。使ったあと、診断は30秒、校正・翻訳は2分で解放します（`keep_alive`）。AIセットアップは終わるときにすぐ解放します。
-- **常駐する3つ** はモデルを持ちません。Windowsでの実際のメモリ量は `aisuite.ps1 status` で確認できます（まだ実測していません）。
+- **常駐する3つ** はモデルを持ちません。Windowsでの実際のメモリ量は `aisuite.ps1 status` で確認できます。
+- **実機での測定**（2026-12-04、RTX 5080 16GB、RAM 64GB、Atlasのあと）:
+  - `bonsai-2:27b` は全部GPUに載ります（7.5GB）。出力は毎秒約77〜86トークン、プロンプトは毎秒約410〜440トークン。
+  - 使い終わるとGPUから外れ、GPUの使用は約0.7〜0.9GBに戻ります。
+  - 落ち着いたときのRAMは約6.2GB、プロセスは116（Claudeのアプリ約2.5GBとEdgeが動いている状態。Atlasの前は8.2GB、196）。
+  - 常駐のメモリ: ainotify 約41MB、aisearch 約40MB、aitext 約61MB、ollama 約54MB（それぞれ起動用の小さなプロセス 約8MB つき）。
 
 ## 開発
 

@@ -9,7 +9,7 @@
   "6/7 Start at sign-in (Task Scheduler)": "6/7 サインイン時に起動（タスク スケジューラ）",
   "7/7 AI setup (talk about which features this PC needs)": "7/7 AIセットアップ（このPCに要る機能をAIと相談）",
   "A. The AI suite in {path}": "A. AIスイートを {path} に",
-  "AI chat         Ctrl+Alt+Space (also about the screen and your own files; in place of Copilot)": "AIチャット      Ctrl+Alt+Space（画面や自分のファイルについても聞けます。Copilotの代わり）",
+  "AI chat         Ctrl+Alt+C (also about the screen and your own files; in place of Copilot)": "AIチャット      Ctrl+Alt+C（画面や自分のファイルについても聞けます。Copilotの代わり）",
   "AI setup": "AIセットアップ",
   "AI setup        \"AI setup\" in the Start menu (turn features back on by talking)": "AIセットアップ  スタートメニューの「AIセットアップ」（話して機能を戻せます）",
   "AI suite setup: {path}": "AIスイートのセットアップ: {path}",
@@ -64,7 +64,6 @@
   "Search index update (daily at 3:00)": "検索の索引の更新（毎日3:00）",
   "Search server": "検索サーバー",
   "Start?": "始めますか？",
-  "Started the three resident tools.": "常駐する3つを起動しました。",
   "Stopped": "停止しました",
   "Stopped ({count} processes)": "停止しました（プロセス {count} 個）",
   "Stopping": "停止",
@@ -76,7 +75,6 @@
   "The AI suite could not be copied to {path} (robocopy {code}).": "AIスイートを {path} にコピーできませんでした（robocopy {code}）。",
   "The AI suite is set up.": "AIスイートのセットアップが終わりました。",
   "The downloaded Atlas Manager is not the expected file (SHA-256 differs).": "ダウンロードしたAtlas Managerが想定のファイルと違います（SHA-256が一致しません）。",
-  "The first search index is built tonight at 3:00. To build it now: uv run aisearch index": "最初の検索の索引は今夜3:00に作ります。今作るなら: uv run aisearch index",
   "The folder path contains a space. Move the folder somewhere without spaces (e.g. C:\\aisuite) and run it again.": "フォルダーのパスに空白があります。空白のない場所（例: C:\\aisuite）に移して、もう一度実行してください。",
   "The folders above are deleted. This cannot be undone. Go ahead?": "上のフォルダーを削除します。元に戻せません。よろしいですか？",
   "The messages could not be translated into this PC's language; English is shown instead.": "表示をこのPCの言語に訳せませんでした。代わりに英語で表示します。",
@@ -109,5 +107,11 @@
   "{path} does not exist.": "{path} はありません。",
   "{path} is missing. Check the package install in step 3.": "{path} がありません。手順3のパッケージのインストールを確認してください。",
   "{task} could not be registered: {error}": "{task} を登録できませんでした: {error}",
-  "{url} doesn't have {model}. Run \"ollama pull {model}\" on that PC.": "{url} に {model} がありません。そのPCで「ollama pull {model}」を実行してください。"
+  "{url} doesn't have {model}. Run \"ollama pull {model}\" on that PC.": "{url} に {model} がありません。そのPCで「ollama pull {model}」を実行してください。",
+  "Building the first search index in the background.": "最初の検索の索引を、裏で作り始めました。",
+  "Ollama server, without a window": "Ollamaのサーバー（窓を出さない）",
+  "Started the resident tools.": "常駐するツールを起動しました。",
+  "The search index is updated every night at 3:00. To update it now: uv run aisearch index": "検索の索引は毎晩3:00に更新します。今すぐ更新するには: uv run aisearch index",
+  "This window runs inside an app ({app}), where Windows keeps the files the setup writes away from everything else. Open Start-Here.cmd from File Explorer instead.": "この画面はアプリ（{app}）の中で動いています。その中では、セットアップが書くファイルをWindowsが別の場所に分けてしまいます。エクスプローラーから Start-Here.cmd を開いてください。",
+  "This window runs inside an app ({app}), where Windows keeps the files the setup writes away from everything else. Run the setup from File Explorer or a PowerShell window instead.": "この画面はアプリ（{app}）の中で動いています。その中では、セットアップが書くファイルをWindowsが別の場所に分けてしまいます。エクスプローラーか、PowerShellの画面から実行してください。"
 }

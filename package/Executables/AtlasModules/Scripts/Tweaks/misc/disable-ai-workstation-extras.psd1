@@ -28,6 +28,8 @@
         @{ Name = 'XboxGipSvc'; StartupType = 4; IgnoreErrors = $true }
         # IPv6 transition technologies (Teredo, 6to4, IP-HTTPS)
         @{ Name = 'iphlpsvc'; StartupType = 4; IgnoreErrors = $true }
+        # Network Connectivity Assistant (DirectAccess): it needs IP Helper and would fail at every start
+        @{ Name = 'NcaSvc'; StartupType = 4; IgnoreErrors = $true }
         # Sensors (rotation, ambient light, presence)
         @{ Name = 'SensorService'; StartupType = 4; IgnoreErrors = $true }
         @{ Name = 'SensrSvc'; StartupType = 4; IgnoreErrors = $true }

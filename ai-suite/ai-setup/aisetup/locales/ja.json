@@ -4,7 +4,7 @@
   "Scanners, fax and WIA cameras": "スキャナー、FAX、WIAカメラ",
   "Shared folders and NAS on the local network (SMB), and seeing other PCs there": "LAN内の共有フォルダーとNAS（SMB）、ネットワーク上のほかのPCの表示",
   "Windows Search indexing (searching file contents from Start and Explorer)": "Windows Searchの索引（スタートやエクスプローラーでのファイル内容の検索）",
-  "AI file search replaces it (meaning search, Ctrl+Alt+Space)": "AIのファイル検索で代わりになります（意味検索、Ctrl+Alt+Space）",
+  "AI file search replaces it (meaning search, Ctrl+Alt+C)": "AIのファイル検索で代わりになります（意味検索、Ctrl+Alt+C）",
   "SuperFetch: preloading the apps you use often (helps most on hard disks)": "SuperFetch（よく使うアプリの先読み。HDDで効果が大きい）",
   "Xbox Game Bar, game capture and the Xbox app's sign-in and services": "Xbox Game Bar、ゲームの録画、Xboxアプリのサインインとサービス",
   "Windows notifications from apps": "アプリからのWindowsの通知",
@@ -158,5 +158,8 @@
   "For example: \"use Bluetooth earphones\", \"see shared folders\", \"search the documents on drive D\"": "例:「Bluetoothのイヤホンを使う」「共有フォルダを見たい」「Dドライブの資料を検索したい」",
   "Each action runs only after you confirm it. /help shows how to use this; /quit ends.": "操作は一つずつ確認してから実行します。/help で使い方、/quit で終わります。",
   "Finished. To continue later, open \"{shortcut}\" from the Start menu.": "終わりました。あとで続けるときは、スタートメニューの「{shortcut}」から開けます。",
-  "Press Enter to close.": "Enterキーで閉じます。"
+  "Press Enter to close.": "Enterキーで閉じます。",
+  "Ollama already answers at {url}; nothing to start.": "Ollamaはもう {url} で動いています。起動するものはありません。",
+  "Starting the Ollama server: {exe} serve": "Ollamaのサーバーを起動します: {exe} serve",
+  "ollama.exe was not found. Run the AI setup again.": "ollama.exe が見つかりません。AIのセットアップをもう一度実行してください。"
 }

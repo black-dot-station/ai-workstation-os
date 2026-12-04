@@ -22,10 +22,10 @@ function Stop-Suite {
 }
 
 function Start-Suite {
-    foreach ($task in $Tasks | Where-Object { $_.Trigger -eq 'logon' }) {
+    foreach ($task in Get-SuiteTasks | Where-Object { $_.Trigger -eq 'logon' }) {
         Start-ScheduledTask -TaskPath $TaskPath -TaskName $task.Name
     }
-    Write-Ok (T 'Started the three resident tools.')
+    Write-Ok (T 'Started the resident tools.')
 }
 
 function Test-Endpoint([string]$Url) {
@@ -58,7 +58,7 @@ switch ($Action) {
     }
     'status' {
         Write-Step (T 'Tasks')
-        foreach ($task in $Tasks) {
+        foreach ($task in Get-SuiteTasks) {
             $t = Get-ScheduledTask -TaskPath $TaskPath -TaskName $task.Name -ErrorAction SilentlyContinue
             if ($t) {
                 $info = $t | Get-ScheduledTaskInfo

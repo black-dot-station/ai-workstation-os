@@ -57,6 +57,7 @@ def cmd_run(args) -> int:
                          daemon=True).start()
 
     root = tk.Tk()
+    root.title("ainotify")   # not Tk's default "tk", in the taskbar and screen readers
     root.withdraw()
     toasts = Toasts(root)
 

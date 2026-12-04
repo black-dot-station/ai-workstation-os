@@ -160,8 +160,26 @@ def _search_embedder():
     return lambda texts, kind: embedder.encode(texts, kind=kind)
 
 
+def _notify(title: str, body: str, tries: int = 10) -> None:
+    """Show a notification through ainotify, which may still be starting at sign-in."""
+    import json
+    import os
+    import urllib.request
+    port = int(os.environ.get("AINOTIFY_PORT", "8766"))
+    data = json.dumps({"title": title, "body": body, "level": "warning", "source": "aitext", "timeout": 30},
+                      ensure_ascii=False).encode("utf-8")
+    for _try in range(tries):
+        request = urllib.request.Request(f"http://127.0.0.1:{port}/notify", data=data, method="POST",
+                                         headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=2):
+                return
+        except OSError:
+            time.sleep(3)
+
+
 def run_daemon(config: LlmConfig, proof_key: str, translate_key: str, target: str | None,
-               chat_key: str = "ctrl+alt+space", screen_key: str = "ctrl+alt+s",
+               chat_key: str = "ctrl+alt+c", screen_key: str = "ctrl+alt+s",
                clip_key: str = "ctrl+alt+v", clipboard_history: bool = True) -> int:
     if sys.platform != "win32":
         raise RuntimeError("hotkeys runs on Windows. Use 'aitext proof' or 'aitext tr' elsewhere.")
@@ -276,10 +294,12 @@ def run_daemon(config: LlmConfig, proof_key: str, translate_key: str, target: st
     started = threading.Event()
     failure: list[str] = []
     thread_id: list[int] = []
+    taken: list[int] = []
 
     def loop() -> None:
         try:
-            win.hotkey_loop(bindings, on_hotkey, ready=lambda tid: (thread_id.append(tid), started.set()))
+            win.hotkey_loop(bindings, on_hotkey,
+                            ready=lambda tid, busy: (thread_id.append(tid), taken.extend(busy), started.set()))
         except RuntimeError as error:
             failure.append(str(error))
             started.set()
@@ -291,11 +311,21 @@ def run_daemon(config: LlmConfig, proof_key: str, translate_key: str, target: st
     stop = threading.Event()
     if clipboard_history:
         threading.Thread(target=_clipboard_watcher, args=(history, stop), daemon=True).start()
-    keys = [_("Proofread {key}", key=proof_key), _("Translate {key}", key=translate_key),
-            _("Chat {key}", key=chat_key), _("Screen text {key}", key=screen_key)]
-    if clipboard_history:
-        keys.append(_("Clipboard history {key}", key=clip_key))
+    names = {PROOF_ID: _("Proofread {key}", key=proof_key), TRANSLATE_ID: _("Translate {key}", key=translate_key),
+             CHAT_ID: _("Chat {key}", key=chat_key), SCREEN_ID: _("Screen text {key}", key=screen_key),
+             CLIP_ID: _("Clipboard history {key}", key=clip_key)}
+    keys = [names[i] for i in bindings if i not in taken]
     print(_("aitext: {hotkeys} ({model}). Ctrl+C to quit", hotkeys=" / ".join(keys), model=config.model))
+    if taken:
+        # Another program (often one that started first at sign-in) already has these keys.
+        # The others work; say which are off and how to pick other keys.
+        busy = " / ".join(names[i] for i in taken)
+        print(_("aitext: another program already uses these keys, so they are off: {keys}", keys=busy))
+        threading.Thread(target=_notify, daemon=True, args=(
+            _("Some AI hotkeys are off"),
+            _("Another program already uses {keys}. The other AI hotkeys work. To use other keys, set the "
+              "user environment variables AISUITE_KEY_PROOF, _TRANSLATE, _CHAT, _SCREEN or _CLIP "
+              "(e.g. ctrl+alt+j) and sign in again.", keys=busy))).start()
     # Tk swallows KeyboardInterrupt inside callbacks, so Ctrl+C asks the loop to quit instead.
     import signal
     signal.signal(signal.SIGINT, lambda *args: root.after(0, root.quit))

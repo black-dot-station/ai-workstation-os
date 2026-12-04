@@ -36,6 +36,10 @@ function Stop-Setup([string]$Message) {
 
 function Ask([string]$Question) { if ($Unattended) { return $true } return Confirm-Choice $Question }
 
+$package = Get-AppPackageName
+if ($package) {
+    Stop-Setup (T 'This window runs inside an app ({app}), where Windows keeps the files the setup writes away from everything else. Run the setup from File Explorer or a PowerShell window instead.' @{ app = $package })
+}
 if ($SuiteRoot -match '\s') {
     Stop-Setup (T 'The folder path contains a space. Move the folder somewhere without spaces (e.g. C:\aisuite) and run it again.')
 }
@@ -85,32 +89,30 @@ if ((Get-LlmApi) -ne 'ollama') {
     Stop-Setup (T 'AISUITE_API is set to {api}. This build needs Ollama; remove AISUITE_API and run this again.' @{ api = (Get-LlmApi) })
 }
 if (-not $RemoteLlm) {
-    $ollama = Get-Command ollama -ErrorAction SilentlyContinue
-    if (-not $ollama) {
+    $ollamaExe = Get-OllamaExe
+    $installedNow = -not $ollamaExe
+    if (-not $ollamaExe) {
         Write-Host ('  ' + (T 'Ollama is not installed. It is installed now (winget, or the installer from ollama.com).'))
         if (-not (Ask (T 'Install Ollama?'))) { Stop-Setup (T 'Ollama is required.') }
         if (Get-Command winget -ErrorAction SilentlyContinue) {
             winget install --id Ollama.Ollama -e --silent --accept-package-agreements --accept-source-agreements
         }
-        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-        $ollama = Get-Command ollama -ErrorAction SilentlyContinue
-        if (-not $ollama) {
+        $ollamaExe = Get-OllamaExe
+        if (-not $ollamaExe) {
             $installer = Join-Path $env:TEMP 'OllamaSetup.exe'
             Invoke-WebRequest -Uri 'https://ollama.com/download/OllamaSetup.exe' -OutFile $installer -UseBasicParsing
             Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -Wait
             Remove-Item $installer -ErrorAction SilentlyContinue
-            $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-            $ollama = Get-Command ollama -ErrorAction SilentlyContinue
-            if (-not $ollama) {
-                $candidate = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
-                if (Test-Path $candidate) { $ollama = Get-Item $candidate }
-            }
+            $ollamaExe = Get-OllamaExe
         }
-        if (-not $ollama) { Stop-Setup (T 'Ollama could not be installed. Install it from https://ollama.com/download and run this again.') }
+        if (-not $ollamaExe) { Stop-Setup (T 'Ollama could not be installed. Install it from https://ollama.com/download and run this again.') }
     }
-    $ollamaExe = if ($ollama.Source) { $ollama.Source } else { $ollama.FullName }
+    Write-Ok "Ollama: $ollamaExe"
+    # The installer opens Ollama's app with its chat window. This build runs the server without
+    # a window instead (the \aisuite\ollama task), so the app is closed and kept from starting
+    # at sign-in.
+    Stop-OllamaApp -WaitSeconds $(if ($installedNow) { 10 } else { 0 })
     if ($null -eq (Get-OllamaModels $LlmUrl)) {
-        # Right after installing, the Ollama server may not be running yet.
         Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden
         for ($i = 0; $i -lt 30 -and $null -eq (Get-OllamaModels $LlmUrl); $i++) { Start-Sleep -Seconds 1 }
     }
@@ -162,8 +164,8 @@ if ($NoTasks) {
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
     $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `
         -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
-    foreach ($task in $Tasks) {
-        $argument = "`"$Launcher`" $($task.Name) $($task.Module) $($task.Args)"
+    foreach ($task in Get-SuiteTasks) {
+        $argument = ("`"$Launcher`" $($task.Name) $($task.Module) $($task.Args)").TrimEnd()
         $action = New-ScheduledTaskAction -Execute $PythonW -Argument $argument -WorkingDirectory $SuiteRoot
         switch ($task.Trigger) {
             'logon' { $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user }
@@ -182,10 +184,14 @@ if ($NoTasks) {
         }
     }
     if (-not $NoStart) {
-        foreach ($task in $Tasks | Where-Object { $_.Trigger -eq 'logon' }) {
+        foreach ($task in Get-SuiteTasks | Where-Object { $_.Trigger -eq 'logon' }) {
             Start-ScheduledTask -TaskPath $TaskPath -TaskName $task.Name -ErrorAction SilentlyContinue
         }
-        Write-Ok (T 'Started the three resident tools.')
+        Write-Ok (T 'Started the resident tools.')
+        # The first search index now, in the background, so search finds things today and not
+        # only after the nightly update.
+        Start-ScheduledTask -TaskPath $TaskPath -TaskName 'index' -ErrorAction SilentlyContinue
+        Write-Ok (T 'Building the first search index in the background.')
     }
 }
 
@@ -211,7 +217,7 @@ Write-Host (T 'The AI suite is set up.')
 Write-Host ('  ' + (T 'Search          http://127.0.0.1:8765/ (or the command: uv run aisearch search <what to find>)'))
 Write-Host ('  ' + (T 'Proofread       select text, Ctrl+Alt+P'))
 Write-Host ('  ' + (T 'Translate       select text, Ctrl+Alt+T'))
-Write-Host ('  ' + (T 'AI chat         Ctrl+Alt+Space (also about the screen and your own files; in place of Copilot)'))
+Write-Host ('  ' + (T 'AI chat         Ctrl+Alt+C (also about the screen and your own files; in place of Copilot)'))
 Write-Host ('  ' + (T 'Screen text     Ctrl+Alt+S, then drag around it (read, translate, explain)'))
 Write-Host ('  ' + (T 'History         Ctrl+Alt+V (clipboard history; the AI finds things by meaning)'))
 Write-Host ('  ' + (T 'Diagnosis       uv run aidiag check  /  uv run aidiag ask <symptom>'))
@@ -220,5 +226,5 @@ Write-Host ('  ' + (T 'AI setup        "AI setup" in the Start menu (turn featur
 Write-Host ('  ' + (T 'Manage          powershell -File windows\aisuite.ps1 status|start|stop|logs'))
 Write-Host ('  ' + (T 'Logs            {path}' @{ path = $LogDir }))
 Write-Host ''
-Write-Host (T 'The first search index is built tonight at 3:00. To build it now: uv run aisearch index')
+Write-Host (T 'The search index is updated every night at 3:00. To update it now: uv run aisearch index')
 exit 0

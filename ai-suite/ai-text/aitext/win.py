@@ -216,15 +216,23 @@ def parse_hotkey(spec: str) -> tuple[int, int]:
 
 
 def hotkey_loop(bindings: dict[int, tuple[int, int]], on_hotkey, ready=None) -> None:
-    """Register hotkeys on this thread and call on_hotkey(id) for each press until WM_QUIT."""
-    registered = []
+    """Register hotkeys on this thread and call on_hotkey(id) for each press until WM_QUIT.
+
+    A key another program already has is skipped, and the others still work:
+    ready(thread_id, taken_ids) says which were skipped. Only when no key at all can be
+    registered does this raise RuntimeError.
+    """
+    registered, taken = [], []
     try:
         for hotkey_id, (mods, vk) in bindings.items():
-            if not user32.RegisterHotKey(None, hotkey_id, mods, vk):
-                raise RuntimeError(f"Hotkey {hotkey_id} is already used by another program.")
-            registered.append(hotkey_id)
+            if user32.RegisterHotKey(None, hotkey_id, mods, vk):
+                registered.append(hotkey_id)
+            else:
+                taken.append(hotkey_id)
+        if not registered:
+            raise RuntimeError("Every hotkey is already used by another program.")
         if ready:
-            ready(int(kernel32.GetCurrentThreadId()))
+            ready(int(kernel32.GetCurrentThreadId()), taken)
         msg = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             if msg.message == WM_HOTKEY:

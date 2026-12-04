@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -72,6 +73,11 @@ def cmd_hotkeys(args) -> int:
                       clipboard_history=not args.no_clipboard_history)
 
 
+def hotkey_default(name: str, default: str) -> str:
+    """A hotkey from the user environment variable AISUITE_KEY_<name>, else the default."""
+    return os.environ.get(f"AISUITE_KEY_{name}", "").strip() or default
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -114,11 +120,13 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("hotkeys", help="Windows: the hotkey helper (proofread, translate, chat, screen, clipboard)")
     common(p)
-    p.add_argument("--proof", default="ctrl+alt+p")
-    p.add_argument("--translate", default="ctrl+alt+t")
-    p.add_argument("--chat", default="ctrl+alt+space", help="AI chat (in place of Copilot)")
-    p.add_argument("--screen", default="ctrl+alt+s", help="read the text in a part of the screen")
-    p.add_argument("--clip", default="ctrl+alt+v", help="clipboard history")
+    # Each key can also be set with a user environment variable, AISUITE_KEY_<NAME>.
+    # The chat is not on Ctrl+Alt+Space, which the Claude and other desktop apps use.
+    p.add_argument("--proof", default=hotkey_default("PROOF", "ctrl+alt+p"))
+    p.add_argument("--translate", default=hotkey_default("TRANSLATE", "ctrl+alt+t"))
+    p.add_argument("--chat", default=hotkey_default("CHAT", "ctrl+alt+c"), help="AI chat (in place of Copilot)")
+    p.add_argument("--screen", default=hotkey_default("SCREEN", "ctrl+alt+s"), help="read the text in a part of the screen")
+    p.add_argument("--clip", default=hotkey_default("CLIP", "ctrl+alt+v"), help="clipboard history")
     p.add_argument("--no-clipboard-history", action="store_true")
     p.add_argument("--to", choices=sorted(LANGUAGES), help="fixed translation target")
     p.set_defaults(func=cmd_hotkeys)
@@ -126,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.func(args)
-    except RuntimeError as error:
+    except (RuntimeError, ValueError) as error:   # ValueError: a hotkey that can't be read
         print(f"error: {error}", file=sys.stderr)
         return 2
 

@@ -47,7 +47,8 @@ Invoke-AtlasPreInstallUserScript -Path $legacyMigration `
 # Cleanup is useful but must not turn an otherwise valid install into a failure.
 try {
     $diskCleanup = Join-Path $scriptsRoot 'Install\Tasks\Invoke-DiskCleanup.ps1'
-    & $diskCleanup -Scope Machine
+    # Its messages (such as skipping the cleanup when another Windows is on the PC) go to the log.
+    & $diskCleanup -Scope Machine | ForEach-Object { Write-AtlasLog -Message "Disk cleanup: $_" }
     Invoke-AtlasPreInstallUserScript -Path $diskCleanup `
         -Arguments ('-Scope CurrentUser -ExpectedUserSid "{0}"' -f $context.InteractiveUserSid) `
         -Description 'Current-user TEMP cleanup'

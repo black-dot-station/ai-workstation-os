@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from datetime import datetime
 from dataclasses import dataclass, field
 
 from . import _
@@ -131,6 +132,20 @@ def _event_key(event: dict) -> tuple[str, int]:
     return event.get("provider") or "", int(event.get("id") or 0)
 
 
+def _when(text: str | None) -> datetime | None:
+    """An event or snapshot time (ISO 8601 with an offset), or None when it can't be read."""
+    try:
+        when = datetime.fromisoformat(text or "")
+    except ValueError:
+        return None
+    return when if when.tzinfo else None
+
+
+def _since(group: list[dict], start: datetime) -> list[dict]:
+    """The events from start on; one without a readable time is kept."""
+    return [e for e in group if (when := _when(e.get("time"))) is None or when >= start]
+
+
 def analyse(snapshot: dict) -> Analysis:
     idx = Index(snapshot)
     findings: list[Finding] = []
@@ -146,6 +161,9 @@ def analyse(snapshot: dict) -> Analysis:
         if provider == SCM and eid in SCM_FAILURES and event.get("data"):
             scm[event["data"][0]].append(event)
             explained.add(i)
+    # When Atlas last changed this PC (its install logs). A service it disabled may have failed
+    # before or while it was being disabled; those failures are not a problem now.
+    atlas_changed = _when(snapshot.get("atlas_changed"))
     for display, group in scm.items():
         service = idx.resolve_display(display)
         name = service["name"] if service else display
@@ -163,6 +181,10 @@ def analyse(snapshot: dict) -> Analysis:
         if template != name and idx.disabled(template):
             # A per-user instance whose template is disabled: the template is the change.
             disabled_self, name = True, idx.get(template)["name"]
+        if atlas_changed and (dead or disabled_self):
+            group = _since(group, atlas_changed)
+            if not group:
+                continue
         cause = ""
         fixes = []
         if dead:

@@ -78,6 +78,7 @@ class Toasts:
         if len(self.open) >= MAX_ON_SCREEN:
             self._close(self.open[0][0])
         win = tk.Toplevel(self.root)
+        win.title(note.title)
         win.overrideredirect(True)
         win.attributes("-topmost", True)
         frame = tk.Frame(win, background="#1f1f1f", highlightthickness=0)

@@ -25,6 +25,7 @@ SERVICE_EFFECTS: dict[str, str] = {
     "xboxnetapisvc": "Xbox networking",
     "xboxgipsvc": "Xbox accessories (some controllers)",
     "iphlpsvc": "IPv6 transition technologies (Teredo, 6to4, IP-HTTPS). NAT traversal for some VPNs and games",
+    "NcaSvc": "DirectAccess connectivity status for company networks (needs IP Helper)",
     "sensorservice": "Sensors (screen rotation, automatic brightness)",
     "sensrsvc": "Sensor monitoring",
     "sensordataservice": "Sensor data",

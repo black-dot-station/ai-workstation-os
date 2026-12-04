@@ -7,9 +7,14 @@
 |---|---|---|
 | `Ctrl+Alt+P` | 選んだ文章を校正 | スペルチェック |
 | `Ctrl+Alt+T` | 選んだ文章を翻訳 | クラウドの翻訳 |
-| `Ctrl+Alt+Space` | AIチャット。選んだ文章、今の画面、自分のファイルについても聞ける | Copilot |
+| `Ctrl+Alt+C` | AIチャット。選んだ文章、今の画面、自分のファイルについても聞ける | Copilot |
 | `Ctrl+Alt+S` | 画面の一部を囲んで、文字を読む・翻訳・説明 | Windows OCR、Click to Do |
 | `Ctrl+Alt+V` | クリップボード履歴。言葉で探す、AIで意味から探す | Win+V（cbdhsvc） |
+
+- AIチャットは `Ctrl+Alt+C` です。`Ctrl+Alt+Space` はClaudeのデスクトップアプリなどが使うので、ぶつからないキーにしました。
+- ほかのアプリがすでに使っているキーは飛ばし、残りのキーは動きます。飛ばしたキーは通知で知らせます。
+- キーはユーザー環境変数で変えられます: `AISUITE_KEY_PROOF`、`AISUITE_KEY_TRANSLATE`、`AISUITE_KEY_CHAT`、`AISUITE_KEY_SCREEN`、`AISUITE_KEY_CLIP`（例: `ctrl+alt+j`）。
+  変えたら `powershell -File C:\aisuite\windows\aisuite.ps1 restart` を実行するか、サインインし直します。
 
 ## 校正と翻訳
 
@@ -21,7 +26,7 @@
 - Ollamaは最後の依頼から2分経つとモデルを解放します（`AITEXT_KEEP_ALIVE` で変更できます）。
 - コピーと貼り付けはWindowsのAPIを直接使うので、止めたクリップボード履歴サービス（cbdhsvc）は使いません。
 
-## AIチャット（Ctrl+Alt+Space）
+## AIチャット（Ctrl+Alt+C）
 
 - キーを押した時点で選んでいた文章と画面を覚えて、チャットの画面を開きます。
 - 「選択中の文章」「画面を見せる」に印を付けると、それについて聞けます（画面を見せたときは、そのときの画面だけをAIに渡します）。

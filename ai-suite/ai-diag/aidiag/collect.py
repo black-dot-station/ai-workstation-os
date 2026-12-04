@@ -143,6 +143,16 @@ def read_gpu() -> dict | None:
     return {"name": name, "driver": driver, "vram_total_mib": int(total), "vram_free_mib": int(free)}
 
 
+def atlas_changed_at(windir: Path) -> str | None:
+    """When Atlas last changed this PC: the newest file in its install logs (ISO 8601, UTC)."""
+    logs = windir / "AtlasModules" / "Logs" / "install"
+    try:
+        newest = max((p.stat().st_mtime for p in logs.iterdir() if p.is_file()), default=None)
+    except OSError:
+        return None
+    return datetime.fromtimestamp(newest, timezone.utc).isoformat() if newest else None
+
+
 def collect(hours: int = 24) -> dict:
     if sys.platform != "win32":
         raise RuntimeError(_("collect runs on Windows. Elsewhere, pass a saved snapshot with --snapshot."))
@@ -154,6 +164,7 @@ def collect(hours: int = 24) -> dict:
     snapshot = json.loads(result.stdout)
     windir = Path(os.environ.get("WINDIR", r"C:\Windows"))
     snapshot["defaults"] = read_services_backup(windir / "AtlasModules" / "Other" / "winServices.reg")
+    snapshot["atlas_changed"] = atlas_changed_at(windir)
     snapshot["gpu"] = read_gpu()
     snapshot["hours"] = hours
     snapshot["collected_at"] = datetime.now(timezone.utc).isoformat()
