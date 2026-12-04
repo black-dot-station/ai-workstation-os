@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from ailang import Messages
 
 from .llm import LlmConfig
+from .opener import OPEN_CHAT_ID, OPEN_CLIP_ID, OPEN_SCREEN_ID, clear_state, write_state
 from .tasks import LANGUAGES, detect_target, diff_segments, run
 
 _ = Messages("aitext")
@@ -187,7 +188,7 @@ def run_daemon(config: LlmConfig, proof_key: str, translate_key: str, target: st
     win.dpi_aware()   # before Tk starts, so screenshots and windows use the same pixels
     import tkinter as tk
     from . import assist, screen
-    from .assist_ui import ChatWindow, ClipWindow, ImageReader
+    from .assist_ui import ChatWindow, ClipWindow, Countdown, ImageReader
     from .cliphistory import ClipHistory
 
     bindings = {PROOF_ID: win.parse_hotkey(proof_key), TRANSLATE_ID: win.parse_hotkey(translate_key),
@@ -250,6 +251,13 @@ def run_daemon(config: LlmConfig, proof_key: str, translate_key: str, target: st
             jobs.put(("screen", screen.capture()))
         elif hotkey_id == CLIP_ID:
             jobs.put(("clip", win.foreground_window()))
+        # From the desktop icons: nothing is selected, and the screen shows the desktop.
+        elif hotkey_id == OPEN_CHAT_ID:
+            jobs.put(("chat", None, None))
+        elif hotkey_id == OPEN_SCREEN_ID:
+            jobs.put(("screen later",))
+        elif hotkey_id == OPEN_CLIP_ID:
+            jobs.put(("clip", None))   # no window to paste into: picking copies
 
     def work(popup: Popup) -> None:  # worker thread
         try:
@@ -258,6 +266,12 @@ def run_daemon(config: LlmConfig, proof_key: str, translate_key: str, target: st
         except Exception as error:  # show any failure in the popup
             message = str(error)
             calls.put(lambda: popup.show_result(None, message))
+
+    def select(shot) -> None:  # Tk thread
+        def picked(image) -> None:
+            if image is not None:
+                windows.add(ImageReader(root, image, config, background, on_close=windows.discard))
+        screen.Selector(root, shot, picked)
 
     def open_job(job) -> None:  # Tk thread
         kind = job[0]
@@ -271,10 +285,10 @@ def run_daemon(config: LlmConfig, proof_key: str, translate_key: str, target: st
                 chat.append(ChatWindow(root, config, background, on_close=lambda w: None))
             chat[0].refresh(job[1], job[2])
         elif kind == "screen":
-            def picked(image) -> None:
-                if image is not None:
-                    windows.add(ImageReader(root, image, config, background, on_close=windows.discard))
-            screen.Selector(root, job[1], picked)
+            select(job[1])
+        elif kind == "screen later":
+            # A few seconds to bring the window to read to the front, then the same as the key.
+            Countdown(root, 5, lambda: select(screen.capture()))
         elif kind == "clip":
             windows.add(ClipWindow(root, history, job[1], embed, background, on_close=windows.discard))
 
@@ -308,6 +322,7 @@ def run_daemon(config: LlmConfig, proof_key: str, translate_key: str, target: st
     started.wait()
     if failure:
         raise RuntimeError(failure[0])
+    write_state(thread_id[0])   # for the desktop icons
     stop = threading.Event()
     if clipboard_history:
         threading.Thread(target=_clipboard_watcher, args=(history, stop), daemon=True).start()
@@ -334,6 +349,7 @@ def run_daemon(config: LlmConfig, proof_key: str, translate_key: str, target: st
         root.mainloop()
     finally:
         stop.set()
+        clear_state()
         if thread_id:
             win.stop_hotkey_loop(thread_id[0])
     return 0

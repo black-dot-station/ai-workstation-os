@@ -99,11 +99,30 @@ function T([string]$Text, [hashtable]$Values) {
 }
 
 # ---------------------------------------------------------------------------
-# Start menu and desktop shortcuts to the setup assistant.
-$Shortcuts = @(
-    (Join-Path ([Environment]::GetFolderPath('Programs')) ((T 'AI setup') + '.lnk')),
-    (Join-Path ([Environment]::GetFolderPath('Desktop')) ((T 'AI setup') + '.lnk'))
+# The AI features as icons, on the desktop and in a Start menu folder, so people see what the
+# AI does (an AI nobody finds gets removed). The chat, screen text and clipboard history open
+# in the running hotkey helper (aitext open); the others are programs of their own.
+$StartMenuDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'AI Workstation'
+$IconDir = Join-Path $PSScriptRoot 'icons'
+$AiDiagExe = Join-Path $SuiteRoot '.venv\Scripts\aidiag.exe'
+$Icons = @(
+    @{ Name = (T 'What the AI can do'); Target = $PythonW; Args = '-m aitext.cli guide'; Icon = 'ai-guide'; Info = (T 'What each AI feature does, and how to start it') }
+    @{ Name = (T 'AI chat'); Target = $PythonW; Args = '-m aitext.cli open chat'; Icon = 'ai-chat'; Info = (T 'Ask the AI anything (also Ctrl+Alt+C)') }
+    @{ Name = (T 'Screen text'); Target = $PythonW; Args = '-m aitext.cli open screen'; Icon = 'ai-screen'; Info = (T 'Read, translate or explain the text in a part of the screen (also Ctrl+Alt+S)') }
+    @{ Name = (T 'Clipboard history'); Target = $PythonW; Args = '-m aitext.cli open clip'; Icon = 'ai-clip'; Info = (T 'What you copied earlier, found by meaning (also Ctrl+Alt+V)') }
+    @{ Name = (T 'AI Explorer'); Target = $PythonW; Args = '-m aitext.cli explorer'; Icon = 'ai-explorer'; Info = (T 'Find files by what they are about; summarise them or ask about them') }
+    @{ Name = (T 'PC check'); Target = (Join-Path $env:SystemRoot 'System32\cmd.exe'); Args = ('/c ""{0}" check --hours 24 & pause"' -f $AiDiagExe); Icon = 'ai-check'; Info = (T 'Read the last day of Windows records and explain the problems') }
+    @{ Name = (T 'AI setup'); Target = $AiSetupExe; Args = '--pause'; Icon = 'ai-setup'; Info = (T 'Talk with the AI about which features this PC needs, and turn them back on') }
 )
+$Shortcuts = @(foreach ($icon in $Icons) {
+    Join-Path ([Environment]::GetFolderPath('Desktop')) ($icon.Name + '.lnk')
+    Join-Path $StartMenuDir ($icon.Name + '.lnk')
+})
+# Earlier versions put "AI setup" straight into the Start menu's Programs folder.
+$OldShortcuts = @(Join-Path ([Environment]::GetFolderPath('Programs')) ((T 'AI setup') + '.lnk'))
+# Shows "What the AI can do" once, at the next sign-in (after Atlas's restart).
+$RunOnceKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
+$RunOnceName = 'AISuiteGuide'
 
 # name, module and arguments, when it runs, what it is. Local: only when Ollama runs on this PC.
 $Tasks = @(

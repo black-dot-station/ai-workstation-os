@@ -22,6 +22,9 @@ What this build changes:
   package refuses to install until the AI answers (Test-AtlasAiReady in Install-Atlas.ps1).
 - After Atlas, "AI setup" in the Start menu turns features back on by talking with the
   local AI.
+- The AI features have desktop icons (also in the Start menu's "AI Workstation" folder):
+  What the AI can do, AI chat, Screen text, Clipboard history, AI Explorer, PC check and
+  AI setup. "What the AI can do" opens once at the first sign-in after setup.
 - Messages follow the Windows display language; languages without a shipped translation
   are translated once by the local AI during setup.
 - Suggested extras: the package marks turning off hibernation, removing Microsoft Edge and

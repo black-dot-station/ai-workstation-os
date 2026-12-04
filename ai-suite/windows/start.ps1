@@ -145,7 +145,7 @@ try { Start-Process -FilePath $manager -ArgumentList $managerArgs -Verb RunAs -E
 catch { Start-Process -FilePath $manager -ArgumentList $managerArgs }
 Write-Host ''
 Write-Host (T 'Atlas Manager is opening with the package. Install it there: the PC restarts when it is done.')
-Write-Host (T 'After the restart the AI tools start at sign-in. "AI setup" in the Start menu changes the features later.')
+Write-Host (T 'After the restart the AI tools start at sign-in, and "What the AI can do" opens once. The AI icons are on the desktop.')
 # This window closes now (Start-Here.cmd): left open, it keeps Atlas Manager from updating
 # Windows Terminal while it gets Windows ready.
 exit 0

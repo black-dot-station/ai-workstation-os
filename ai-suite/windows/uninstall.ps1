@@ -23,9 +23,11 @@ foreach ($task in $Tasks) {
     }
 }
 
-foreach ($path in $Shortcuts) {
+foreach ($path in @($Shortcuts) + @($OldShortcuts)) {
     if (Test-Path $path) { Remove-Item -Force $path; Write-Ok (T 'Removed: {path}' @{ path = $path }) }
 }
+if ((Test-Path $StartMenuDir) -and -not (Get-ChildItem -Force $StartMenuDir)) { Remove-Item -Force $StartMenuDir }
+Remove-ItemProperty -Path $RunOnceKey -Name $RunOnceName -ErrorAction SilentlyContinue
 
 if ($RemoveData) {
     Write-Step (T 'Removing the data')

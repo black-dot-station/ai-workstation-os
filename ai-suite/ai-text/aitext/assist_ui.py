@@ -248,8 +248,45 @@ class ImageReader:
         self.on_close(self)
 
 
+class Countdown:
+    """A few seconds to bring a window to the front before the screen is captured (desktop icon)."""
+
+    def __init__(self, root, seconds: int, on_done) -> None:
+        self.root, self.left, self.on_done = root, seconds, on_done
+        win = self.win = tk.Toplevel(root)
+        win.title(_("Screen text"))
+        win.attributes("-topmost", True)
+        win.resizable(False, False)
+        win.protocol("WM_DELETE_WINDOW", self.cancel)
+        self.label = tk.Label(win, font=(FONT[0], 13), justify="left", padx=16, pady=12)
+        self.label.pack()
+        tk.Button(win, text=_("Cancel"), command=self.cancel).pack(pady=(0, 12))
+        self.tick()
+        win.update_idletasks()   # top centre, sized to the text
+        x = (win.winfo_screenwidth() - win.winfo_reqwidth()) // 2
+        win.geometry(f"+{max(0, x)}+40")
+
+    def tick(self) -> None:
+        if not self.win.winfo_exists():
+            return
+        if self.left <= 0:
+            self.win.destroy()
+            self.root.after(250, self.on_done)   # once this window is off the screen
+            return
+        self.label.config(text=_("Bring the window you want to read to the front.\n"
+                                 "The screen is captured in {n} s, then drag around the text.", n=self.left))
+        self.left -= 1
+        self.win.after(1000, self.tick)
+
+    def cancel(self) -> None:
+        self.left = -1
+        self.win.destroy()
+
+
 class ClipWindow:
-    """Pick from the clipboard history, like Win+V; Enter pastes into the window you came from."""
+    """Pick from the clipboard history, like Win+V; Enter pastes into the window you came from.
+
+    Opened from the desktop icon there is no such window (hwnd None): Enter copies instead."""
 
     def __init__(self, root, history: ClipHistory, hwnd, embed, background: Background, on_close) -> None:
         self.history, self.hwnd, self.embed = history, hwnd, embed
@@ -274,7 +311,7 @@ class ClipWindow:
         self.list.bind("<Double-Button-1>", lambda e: self.paste())
         bar = tk.Frame(win)
         bar.pack(fill="x", padx=10, pady=8)
-        tk.Button(bar, text=_("Paste (Enter)"), command=self.paste).pack(side="left")
+        tk.Button(bar, text=_("Paste (Enter)") if hwnd else _("Copy (Enter)"), command=self.paste).pack(side="left")
         self.ai_button = tk.Button(bar, text=_("Search with AI (Ctrl+Enter)"), command=self.ai_search)
         self.ai_button.pack(side="left", padx=6)
         tk.Button(bar, text=_("Clear history"), command=self.clear).pack(side="left")
@@ -332,6 +369,9 @@ class ClipWindow:
         self.close()
         import threading
         from . import win
+        if not self.hwnd:
+            win.set_clipboard_text(text)
+            return
         threading.Thread(target=win.paste_into, args=(self.hwnd, text, None), daemon=True).start()
 
     def clear(self) -> None:

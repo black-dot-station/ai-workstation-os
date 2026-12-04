@@ -246,6 +246,45 @@ def stop_hotkey_loop(thread_id: int) -> None:
     user32.PostThreadMessageW(thread_id, WM_QUIT, 0, 0)
 
 
+THREAD_QUERY_LIMITED_INFORMATION = 0x0800
+kernel32.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+kernel32.OpenThread.restype = wintypes.HANDLE
+kernel32.GetProcessIdOfThread.argtypes = [wintypes.HANDLE]
+kernel32.GetProcessIdOfThread.restype = wintypes.DWORD
+kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+user32.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+
+
+def thread_in_process(thread_id: int, pid: int) -> bool:
+    """Whether the thread exists and belongs to pid (thread ids are reused after a thread ends)."""
+    handle = kernel32.OpenThread(THREAD_QUERY_LIMITED_INFORMATION, False, thread_id)
+    if not handle:
+        return False
+    try:
+        return kernel32.GetProcessIdOfThread(handle) == pid
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def post_hotkey(thread_id: int, pid: int, hotkey_id: int) -> bool:
+    """Act as if hotkey_id was pressed, from another process (the desktop icons).
+
+    False when the helper isn't running. The helper may bring its window to the front:
+    a real hotkey gives it that right, a posted message doesn't."""
+    if not thread_in_process(thread_id, pid):
+        return False
+    user32.AllowSetForegroundWindow(pid)
+    return bool(user32.PostThreadMessageW(thread_id, WM_HOTKEY, hotkey_id, 0))
+
+
+user32.MessageBoxW.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT]
+MB_ICONWARNING, MB_TOPMOST = 0x30, 0x40000
+
+
+def message_box(text: str, title: str) -> None:
+    user32.MessageBoxW(None, text, title, MB_ICONWARNING | MB_TOPMOST)
+
+
 # Formats that password managers and other apps set to keep a copy out of clipboard
 # history and cloud sync (the same ones Windows' own history honours).
 _PRIVATE_FORMATS = ("ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore")

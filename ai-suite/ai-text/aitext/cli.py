@@ -1,4 +1,4 @@
-"""aitext proof | tr | ask | read | hotkeys"""
+"""aitext proof | tr | ask | read | hotkeys | open | guide | explorer"""
 
 from __future__ import annotations
 
@@ -73,6 +73,21 @@ def cmd_hotkeys(args) -> int:
                       clipboard_history=not args.no_clipboard_history)
 
 
+def cmd_open(args) -> int:
+    from .opener import open_feature
+    return open_feature(args.feature)
+
+
+def cmd_guide(args) -> int:
+    from .guide import run_guide
+    return run_guide(_config(args))
+
+
+def cmd_explorer(args) -> int:
+    from .explorer import run_explorer
+    return run_explorer(_config(args), args.folder)
+
+
 def hotkey_default(name: str, default: str) -> str:
     """A hotkey from the user environment variable AISUITE_KEY_<name>, else the default."""
     return os.environ.get(f"AISUITE_KEY_{name}", "").strip() or default
@@ -130,6 +145,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-clipboard-history", action="store_true")
     p.add_argument("--to", choices=sorted(LANGUAGES), help="fixed translation target")
     p.set_defaults(func=cmd_hotkeys)
+
+    # The desktop icons.
+    p = sub.add_parser("open", help="Windows: open the chat, screen text or clipboard history in the running helper")
+    p.add_argument("feature", choices=["chat", "screen", "clip"])
+    p.set_defaults(func=cmd_open)
+
+    p = sub.add_parser("guide", help="the 'What the AI can do' window")
+    common(p)
+    p.set_defaults(func=cmd_guide)
+
+    p = sub.add_parser("explorer", help="AI Explorer: find files by meaning, summarise them, ask about them")
+    p.add_argument("folder", nargs="?", help="the folder to open (default: Documents)")
+    common(p)
+    p.set_defaults(func=cmd_explorer)
 
     args = parser.parse_args(argv)
     try:

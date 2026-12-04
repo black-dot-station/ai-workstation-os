@@ -224,21 +224,29 @@ if ($NoTasks) {
 }
 
 # ---------------------------------------------------------------------------
-Write-Step (T '7/7 AI setup (talk about which features this PC needs)')
-if (Test-Path $AiSetupExe) {
-    $shell = New-Object -ComObject WScript.Shell
-    foreach ($path in $Shortcuts) {
-        $link = $shell.CreateShortcut($path)
-        $link.TargetPath = $AiSetupExe
-        $link.Arguments = '--pause'
+Write-Step (T '7/7 Icons for the AI features (desktop and Start menu)')
+foreach ($exe in @($AiSetupExe, $AiDiagExe, $PythonW)) {
+    if (-not (Test-Path $exe)) { Stop-Setup (T '{path} is missing. Check the package install in step 3.' @{ path = $exe }) }
+}
+foreach ($path in $OldShortcuts) { if (Test-Path $path) { Remove-Item -Force $path } }
+$null = New-Item -ItemType Directory -Force -Path $StartMenuDir
+$shell = New-Object -ComObject WScript.Shell
+foreach ($icon in $Icons) {
+    foreach ($folder in @([Environment]::GetFolderPath('Desktop'), $StartMenuDir)) {
+        $link = $shell.CreateShortcut((Join-Path $folder ($icon.Name + '.lnk')))
+        $link.TargetPath = $icon.Target
+        $link.Arguments = $icon.Args
         $link.WorkingDirectory = $SuiteRoot
-        $link.Description = T 'Talk with the AI about which features this PC needs, and turn them back on'
+        $link.IconLocation = (Join-Path $IconDir ($icon.Icon + '.ico')) + ',0'
+        $link.Description = $icon.Info
         $link.Save()
     }
-    Write-Ok (T 'Added "AI setup" to the Start menu and the desktop')
-} else {
-    Stop-Setup (T '{path} is missing. Check the package install in step 3.' @{ path = $AiSetupExe })
 }
+Write-Ok (T 'Added {n} icons to the desktop and to "AI Workstation" in the Start menu' @{ n = $Icons.Count })
+# "What the AI can do" opens by itself once, at the next sign-in.
+if (-not (Test-Path $RunOnceKey)) { $null = New-Item -Path $RunOnceKey }
+Set-ItemProperty -Path $RunOnceKey -Name $RunOnceName -Value ('"{0}" -m aitext.cli guide' -f $PythonW)
+Write-Ok (T '"What the AI can do" opens once at the next sign-in')
 
 Write-Host ''
 Write-Host (T 'The AI suite is set up.')
@@ -250,7 +258,8 @@ Write-Host ('  ' + (T 'Screen text     Ctrl+Alt+S, then drag around it (read, tr
 Write-Host ('  ' + (T 'History         Ctrl+Alt+V (clipboard history; the AI finds things by meaning)'))
 Write-Host ('  ' + (T 'Diagnosis       uv run aidiag check  /  uv run aidiag ask <symptom>'))
 Write-Host ('  ' + (T 'Notifications   bottom right; uv run ainotify wrap -- <command> tells you when it ends'))
-Write-Host ('  ' + (T 'AI setup        "AI setup" in the Start menu (turn features back on by talking)'))
+Write-Host ('  ' + (T 'AI setup        the "AI setup" icon (turn features back on by talking)'))
+Write-Host ('  ' + (T 'Icons           on the desktop: What the AI can do, AI chat, Screen text, Clipboard history, AI Explorer, PC check, AI setup'))
 Write-Host ('  ' + (T 'Manage          powershell -File windows\aisuite.ps1 status|start|stop|logs'))
 Write-Host ('  ' + (T 'Logs            {path}' @{ path = $LogDir }))
 Write-Host ''
