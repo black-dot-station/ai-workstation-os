@@ -190,7 +190,13 @@ function Stop-OllamaApp([int]$WaitSeconds = 0) {
        app a moment later: -WaitSeconds waits for it. #>
     for ($i = 0; $i -lt $WaitSeconds -and -not (Get-Process -Name 'ollama app' -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
     if ($WaitSeconds -gt 0) { Start-Sleep -Seconds 2 }   # it puts itself in the startup folder as it starts
-    Get-Process -Name 'ollama app' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    $app = @(Get-Process -Name 'ollama app' -ErrorAction SilentlyContinue)
+    if ($app) {
+        $app | Stop-Process -Force -ErrorAction SilentlyContinue
+        # Its server either stops with it or keeps running; wait until that has happened, so the
+        # next check doesn't see a server that is just going away.
+        Start-Sleep -Seconds 2
+    }
     $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Ollama.lnk'
     if (Test-Path -LiteralPath $startup) { Remove-Item -LiteralPath $startup -Force -ErrorAction SilentlyContinue }
 }
