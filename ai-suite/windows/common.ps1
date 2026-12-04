@@ -190,15 +190,47 @@ function Stop-OllamaApp([int]$WaitSeconds = 0) {
        app a moment later: -WaitSeconds waits for it. #>
     for ($i = 0; $i -lt $WaitSeconds -and -not (Get-Process -Name 'ollama app' -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
     if ($WaitSeconds -gt 0) { Start-Sleep -Seconds 2 }   # it puts itself in the startup folder as it starts
-    $app = @(Get-Process -Name 'ollama app' -ErrorAction SilentlyContinue)
-    if ($app) {
-        $app | Stop-Process -Force -ErrorAction SilentlyContinue
-        # Its server either stops with it or keeps running; wait until that has happened, so the
-        # next check doesn't see a server that is just going away.
-        Start-Sleep -Seconds 2
+    # The app's server keeps running without the app, so it goes too, with its model runners:
+    # the server is then started by the \aisuite\ollama task. Found before the app closes, while
+    # the app is still its parent.
+    $app = @(Get-Process -Name 'ollama app' -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+    $stray = @(Get-StrayOllamaServer)
+    if ($app -or $stray) {
+        Stop-ProcessTree ($app + $stray)
+        Start-Sleep -Seconds 2   # so the next check doesn't see a server that is just going away
     }
     $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Ollama.lnk'
     if (Test-Path -LiteralPath $startup) { Remove-Item -LiteralPath $startup -Force -ErrorAction SilentlyContinue }
+}
+
+function Get-StrayOllamaServer {
+    <# Ids of `ollama serve` processes started by Ollama's app, running or already closed (their
+       parent is gone). The \aisuite\ollama task's server has its launcher as parent, and a server
+       started by hand in a window that is still open is left alone too. #>
+    $all = @(Get-CimInstance Win32_Process)
+    $byId = @{}
+    foreach ($p in $all) { $byId[[int]$p.ProcessId] = $p }
+    foreach ($p in $all) {
+        if ($p.Name -ne 'ollama.exe' -or $p.CommandLine -notmatch '\sserve(\s|$)') { continue }
+        $parent = $byId[[int]$p.ParentProcessId]
+        # A parent id can be reused by a newer process: then the real parent is gone.
+        if (-not $parent -or $parent.Name -eq 'ollama app.exe' -or $parent.CreationDate -gt $p.CreationDate) {
+            [int]$p.ProcessId
+        }
+    }
+}
+
+function Stop-ProcessTree([int[]]$Id) {
+    <# Stops these processes and everything they started. #>
+    $all = @(Get-CimInstance Win32_Process)
+    $stop = New-Object Collections.Generic.List[int]
+    $next = @($Id)
+    while ($next.Count) {
+        foreach ($i in $next) { if (-not $stop.Contains($i)) { $stop.Add($i) } }
+        $next = @($all | Where-Object { $next -contains [int]$_.ParentProcessId -and -not $stop.Contains([int]$_.ProcessId) } |
+            ForEach-Object { [int]$_.ProcessId })
+    }
+    foreach ($i in $stop) { Stop-Process -Id $i -Force -ErrorAction SilentlyContinue }
 }
 
 function Get-AppPackageName {
@@ -213,11 +245,55 @@ public static extern int GetCurrentPackageFullName(ref int length, System.Text.S
 '@
         }
         $length = 0
-        if ([AiSuite.AppModel]::GetCurrentPackageFullName([ref]$length, $null) -eq 15700) { return $null }   # APPMODEL_ERROR_NO_PACKAGE
-        $name = New-Object Text.StringBuilder ($length + 1)
-        [void][AiSuite.AppModel]::GetCurrentPackageFullName([ref]$length, $name)
-        return $name.ToString()
+        if ([AiSuite.AppModel]::GetCurrentPackageFullName([ref]$length, $null) -ne 15700) {   # APPMODEL_ERROR_NO_PACKAGE
+            $name = New-Object Text.StringBuilder ($length + 1)
+            [void][AiSuite.AppModel]::GetCurrentPackageFullName([ref]$length, $name)
+            return $name.ToString()
+        }
+    } catch { }
+    # A window started by a packaged app can lack the package identity and still have its writes
+    # redirected (the Claude app's shell does), so that is checked directly as well.
+    return Get-RedirectingPackage
+}
+
+function Get-RedirectingPackage {
+    <# The package (its folder under %LOCALAPPDATA%\Packages) whose private copy gets this
+       window's writes to %LOCALAPPDATA%, or $null: an empty file is written, looked for there,
+       and removed. %APPDATA% is redirected together with it. #>
+    $name = "aisuite-probe-$([guid]::NewGuid().ToString('N')).tmp"
+    $probe = Join-Path $env:LOCALAPPDATA $name
+    try {
+        [IO.File]::WriteAllText($probe, '')
+        $hit = @(Resolve-Path -Path (Join-Path $env:LOCALAPPDATA "Packages\*\LocalCache\Local\$name") -ErrorAction SilentlyContinue) |
+            Select-Object -First 1
+        if ($hit) { return (($hit.Path -split '\\Packages\\', 2)[1] -split '\\', 2)[0] }
+        return $null
     } catch { return $null }
+    finally { Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue }
+}
+
+function Wait-QuietProcess([Diagnostics.Process]$Process) {
+    <# Waits for a program that shows nothing while it works, and says every 20 seconds that the
+       setup is still going, so the window doesn't look finished. #>
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $Process.WaitForExit(20000)) {
+        Write-Still $watch
+    }
+}
+
+function Invoke-Quiet([string]$FilePath, [string[]]$ArgumentList) {
+    <# Runs a program in this window and returns its exit code; meanwhile Wait-QuietProcess says
+       the setup is still going. The arguments must not contain spaces. #>
+    $process = Start-Process -FilePath $FilePath -ArgumentList $ArgumentList -NoNewWindow -PassThru
+    $null = $process.Handle   # without it, the exit code is lost once the program ends
+    Wait-QuietProcess $process
+    $process.WaitForExit()
+    return $process.ExitCode
+}
+
+function Write-Still([Diagnostics.Stopwatch]$Watch) {
+    $t = $Watch.Elapsed
+    Write-Host ('  ' + (T '… still working ({minutes} min {seconds} s). Don''t close this window.' @{ minutes = [int][Math]::Floor($t.TotalMinutes); seconds = $t.Seconds })) -ForegroundColor DarkGray
 }
 
 function Test-ModelPresent([string[]]$Have, [string]$Model) {

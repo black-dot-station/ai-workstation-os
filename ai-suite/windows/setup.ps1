@@ -36,6 +36,34 @@ function Stop-Setup([string]$Message) {
 
 function Ask([string]$Question) { if ($Unattended) { return $true } return Confirm-Choice $Question }
 
+$registered = @{}
+function Register-SuiteTask($Task) {
+    <# Registers one of the suite's tasks (common.ps1 $Tasks) for this user. #>
+    New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name   # USERDOMAIN can be wrong (e.g. over SSH)
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `
+        -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
+    $argument = ("`"$Launcher`" $($Task.Name) $($Task.Module) $($Task.Args)").TrimEnd()
+    $action = New-ScheduledTaskAction -Execute $PythonW -Argument $argument -WorkingDirectory $SuiteRoot
+    switch ($Task.Trigger) {
+        'logon' { $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user }
+        'daily' { $trigger = New-ScheduledTaskTrigger -Daily -At '03:00' }
+        'hourly' {
+            $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) `
+                -RepetitionInterval (New-TimeSpan -Hours 1)
+        }
+    }
+    try {
+        Register-ScheduledTask -TaskPath $TaskPath -TaskName $Task.Name -Action $action -Trigger $trigger `
+            -Principal $principal -Settings $settings -Description "aisuite: $($Task.Label)" -Force | Out-Null
+        $registered[$Task.Name] = $true
+        Write-Ok $Task.Label
+    } catch {
+        Stop-Setup (T '{task} could not be registered: {error}' @{ task = $Task.Label; error = $_.Exception.Message })
+    }
+}
+
 $package = Get-AppPackageName
 if ($package) {
     Stop-Setup (T 'This window runs inside an app ({app}), where Windows keeps the files the setup writes away from everything else. Run the setup from File Explorer or a PowerShell window instead.' @{ app = $package })
@@ -73,12 +101,11 @@ Write-Ok (& $uv --version)
 
 # ---------------------------------------------------------------------------
 Write-Step (T '3/7 Python and packages')
-& $uv python install 3.12
-if ($LASTEXITCODE -ne 0) { Stop-Setup (T 'Python 3.12 could not be installed.') }
+Write-Host ('  ' + (T 'Downloading Python and the packages. This takes a few minutes, and the window may show nothing for a while.'))
+if ((Invoke-Quiet $uv @('python', 'install', '3.12')) -ne 0) { Stop-Setup (T 'Python 3.12 could not be installed.') }
 $syncArgs = @('sync', '--all-packages', '--extra', 'docs')
 if (Test-Path (Join-Path $SuiteRoot 'uv.lock')) { $syncArgs += '--locked' }
-& $uv @syncArgs
-if ($LASTEXITCODE -ne 0) { Stop-Setup (T 'The packages could not be installed. Check the error above.') }
+if ((Invoke-Quiet $uv $syncArgs) -ne 0) { Stop-Setup (T 'The packages could not be installed. Check the error above.') }
 # python.exe, not pythonw.exe: PowerShell doesn't wait for a windowed program's exit code.
 $tk = & $uv run --no-sync python -c "import tkinter; print('tk-ok')"
 if ($tk -ne 'tk-ok') { Stop-Setup (T 'tkinter is missing, so the hotkey and notification windows can''t open.') }
@@ -94,14 +121,23 @@ if (-not $RemoteLlm) {
     if (-not $ollamaExe) {
         Write-Host ('  ' + (T 'Ollama is not installed. It is installed now (winget, or the installer from ollama.com).'))
         if (-not (Ask (T 'Install Ollama?'))) { Stop-Setup (T 'Ollama is required.') }
-        if (Get-Command winget -ErrorAction SilentlyContinue) {
-            winget install --id Ollama.Ollama -e --silent --accept-package-agreements --accept-source-agreements
+        Write-Host ('  ' + (T 'Downloading and installing Ollama (about 2 GB). This takes a few minutes, and the window may show nothing for a while.'))
+        $winget = Get-Command winget -ErrorAction SilentlyContinue
+        if ($winget) {
+            $null = Invoke-Quiet $winget.Source @('install', '--id', 'Ollama.Ollama', '-e', '--silent',
+                '--accept-package-agreements', '--accept-source-agreements')
         }
         $ollamaExe = Get-OllamaExe
         if (-not $ollamaExe) {
             $installer = Join-Path $env:TEMP 'OllamaSetup.exe'
-            Invoke-WebRequest -Uri 'https://ollama.com/download/OllamaSetup.exe' -OutFile $installer -UseBasicParsing
-            Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -Wait
+            $curl = Get-Command curl.exe -ErrorAction SilentlyContinue   # shows its progress; in Windows since 2018
+            if ($curl) {
+                $null = Invoke-Quiet $curl.Source @('-L', '--fail', '-o', "`"$installer`"", 'https://ollama.com/download/OllamaSetup.exe')
+            } else {
+                $ProgressPreference = 'SilentlyContinue'   # Windows PowerShell's progress bar makes the download far slower
+                Invoke-WebRequest -Uri 'https://ollama.com/download/OllamaSetup.exe' -OutFile $installer -UseBasicParsing
+            }
+            Wait-QuietProcess (Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -PassThru)
             Remove-Item $installer -ErrorAction SilentlyContinue
             $ollamaExe = Get-OllamaExe
         }
@@ -111,9 +147,17 @@ if (-not $RemoteLlm) {
     # The installer opens Ollama's app with its chat window. This build runs the server without
     # a window instead (the \aisuite\ollama task), so the app is closed and kept from starting
     # at sign-in.
+    # Its server goes with it: the server is the \aisuite\ollama task's from now on.
+    if ($installedNow) { Write-Host ('  ' + (T 'Closing Ollama''s app; this build runs Ollama without a window…')) }
     Stop-OllamaApp -WaitSeconds $(if ($installedNow) { 10 } else { 0 })
     if ($null -eq (Get-OllamaModels $LlmUrl)) {
-        Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden
+        Write-Host ('  ' + (T 'Starting the Ollama server…'))
+        if ($NoTasks) {
+            Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden
+        } else {
+            Register-SuiteTask ($Tasks | Where-Object { $_.Name -eq 'ollama' })
+            Start-ScheduledTask -TaskPath $TaskPath -TaskName 'ollama'
+        }
         for ($i = 0; $i -lt 30 -and $null -eq (Get-OllamaModels $LlmUrl); $i++) { Start-Sleep -Seconds 1 }
     }
 }
@@ -159,29 +203,10 @@ Write-Step (T '6/7 Start at sign-in (Task Scheduler)')
 if ($NoTasks) {
     Write-Warn (T '-NoTasks was given, so no tasks are registered.')
 } else {
-    New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
-    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name   # USERDOMAIN can be wrong (e.g. over SSH)
-    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `
-        -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew
     foreach ($task in Get-SuiteTasks) {
-        $argument = ("`"$Launcher`" $($task.Name) $($task.Module) $($task.Args)").TrimEnd()
-        $action = New-ScheduledTaskAction -Execute $PythonW -Argument $argument -WorkingDirectory $SuiteRoot
-        switch ($task.Trigger) {
-            'logon' { $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user }
-            'daily' { $trigger = New-ScheduledTaskTrigger -Daily -At '03:00' }
-            'hourly' {
-                $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) `
-                    -RepetitionInterval (New-TimeSpan -Hours 1)
-            }
-        }
-        try {
-            Register-ScheduledTask -TaskPath $TaskPath -TaskName $task.Name -Action $action -Trigger $trigger `
-                -Principal $principal -Settings $settings -Description "aisuite: $($task.Label)" -Force | Out-Null
-            Write-Ok $task.Label
-        } catch {
-            Stop-Setup (T '{task} could not be registered: {error}' @{ task = $task.Label; error = $_.Exception.Message })
-        }
+        # Registered already in 4/7 when it started the server: left running as it is.
+        if ($registered[$task.Name]) { Write-Ok $task.Label; continue }
+        Register-SuiteTask $task
     }
     if (-not $NoStart) {
         foreach ($task in Get-SuiteTasks | Where-Object { $_.Trigger -eq 'logon' }) {

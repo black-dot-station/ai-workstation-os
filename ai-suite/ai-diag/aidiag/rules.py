@@ -159,14 +159,17 @@ def analyse(snapshot: dict) -> Analysis:
     for i, event in enumerate(events):
         provider, eid = _event_key(event)
         if provider == SCM and eid in SCM_FAILURES and event.get("data"):
-            scm[event["data"][0]].append(event)
+            scm[event.get("service") or event["data"][0]].append(event)
             explained.add(i)
     # When Atlas last changed this PC (its install logs). A service it disabled may have failed
     # before or while it was being disabled; those failures are not a problem now.
     atlas_changed = _when(snapshot.get("atlas_changed"))
-    for display, group in scm.items():
-        service = idx.resolve_display(display)
+    for key, group in scm.items():
+        display = group[0]["data"][0]
+        service = (idx.get(key) if group[0].get("service") else None) or idx.resolve_display(display)
         name = service["name"] if service else display
+        # Shown by its display name in this PC's language, whatever the event's text called it.
+        shown = (service.get("display_name") if service else None) or display
         dead = []
         if service:
             dead = [d for d in service.get("depends_on") or [] if not d.startswith("+") and idx.disabled(d)]
@@ -197,7 +200,7 @@ def analyse(snapshot: dict) -> Analysis:
         findings.append(Finding(
             severity="error" if (dead or disabled_self) else "warning",
             kind="service-failure",
-            title=_("Service {service} failed to start or stopped working (×{count})", service=display, count=len(group)),
+            title=_("Service {service} failed to start or stopped working (×{count})", service=shown, count=len(group)),
             detail=cause + (" " + _("Impact: {effect}", effect=impact) if impact else ""),
             services=[name, *dead],
             fixes=fixes,

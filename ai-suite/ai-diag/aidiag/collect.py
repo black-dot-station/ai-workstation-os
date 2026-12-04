@@ -64,10 +64,20 @@ $filter = @{ LogName = @('System', 'Application'); Level = @(1, 2, 3); StartTime
 $events = Get-WinEvent -FilterHashtable $filter -MaxEvents 3000 | ForEach-Object {
     $m = $_.Message
     if ($m -and $m.Length -gt 600) { $m = $m.Substring(0, 600) }
+    # A service event's text names the service by its display name, sometimes in English or as
+    # its key name; the key name itself is in the event's binary data (UTF-16).
+    $key = $null
+    if ($_.ProviderName -eq 'Service Control Manager') {
+        $hex = [string]([xml]$_.ToXml()).Event.EventData.Binary
+        if ($hex -and $hex.Length % 4 -eq 0) {
+            $bytes = [byte[]]@(for ($i = 0; $i -lt $hex.Length; $i += 2) { [Convert]::ToByte($hex.Substring($i, 2), 16) })
+            $key = ([Text.Encoding]::Unicode.GetString($bytes) -split "[`0/]")[0]
+        }
+    }
     [pscustomobject]@{
         time = $_.TimeCreated.ToString('o'); log = $_.LogName; provider = $_.ProviderName
         id = $_.Id; level = [int]$_.Level; message = $m
-        data = @($_.Properties | ForEach-Object { [string]$_.Value })
+        data = @($_.Properties | ForEach-Object { [string]$_.Value }); service = $key
     }
 }
 

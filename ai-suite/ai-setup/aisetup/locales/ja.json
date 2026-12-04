@@ -38,11 +38,8 @@
   "Keeping: nothing yet (everything in the list will be turned off)": "残す機能: まだなし（一覧の機能はすべて止まります）",
   "(thinking…)": "（考えています…）",
   "Couldn't ask the AI: {error}": "AIに聞けませんでした: {error}",
-  "/list          what this build turns off\n/keep <id>     keep a feature        /drop <id>   turn it off after all\n/done          finish and save       /help        this text": "/list          この構成で止める機能の一覧\n/keep <id>     機能を残す            /drop <id>   やはり止める\n/done          終わって保存する      /help        この説明",
   "No feature called {id} (see /list).": "{id} という機能はありません（/list で見られます）。",
   "Unknown command. /help shows the commands.": "知らないコマンドです。/help で使い方を表示します。",
-  "Tell me what you use this PC for: work, games, devices you connect, and so on.": "このPCを何に使うか教えてください（仕事、ゲーム、つなぐ機器など）。",
-  "I'll keep only what you need. /list shows what this build turns off; /done saves.": "必要な機能だけ残します。止める機能の一覧は /list、保存は /done です。",
   "You> ": "あなた> ",
   "These stay as Windows has them:": "次の機能はWindowsのまま残します:",
   "  (nothing)": "  （なし）",
@@ -161,5 +158,10 @@
   "Press Enter to close.": "Enterキーで閉じます。",
   "Ollama already answers at {url}; nothing to start.": "Ollamaはもう {url} で動いています。起動するものはありません。",
   "Starting the Ollama server: {exe} serve": "Ollamaのサーバーを起動します: {exe} serve",
-  "ollama.exe was not found. Run the AI setup again.": "ollama.exe が見つかりません。AIのセットアップをもう一度実行してください。"
+  "ollama.exe was not found. Run the AI setup again.": "ollama.exe が見つかりません。AIのセットアップをもう一度実行してください。",
+  "3 7            keep (or stop keeping) features 3 and 7 of the list; 0 keeps nothing\n/list          what this build turns off, with the numbers\n/keep <id>     keep a feature        /drop <id>   turn it off after all\n/done          finish and save       /help        this text": "3 7            一覧の 3 と 7 を残す（もう一度入れると、やめる）。0 なら何も残さない\n/list          この構成で止める機能の一覧（番号つき）\n/keep <id>     機能を残す            /drop <id>   やはり止める\n/done          終わって保存する      /help        この説明",
+  "Enter numbers from 1 to {last} (0 keeps nothing).": "1〜{last} の番号を入れてください（0 なら何も残しません）。",
+  "This build turns off these Windows features:": "この構成では、次の Windows の機能を止めます:",
+  "Enter the numbers of the features to keep (e.g. 3 7). To keep nothing, enter 0.": "残す機能の番号を入れてください（例: 3 7）。何も残さないなら 0 です。",
+  "Or tell me in your own words what you use this PC for, and I'll choose.": "番号でなく、このPCを何に使うか書いてもかまいません。AIが選びます。"
 }

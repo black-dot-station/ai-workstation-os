@@ -113,5 +113,12 @@
   "Started the resident tools.": "常駐するツールを起動しました。",
   "The search index is updated every night at 3:00. To update it now: uv run aisearch index": "検索の索引は毎晩3:00に更新します。今すぐ更新するには: uv run aisearch index",
   "This window runs inside an app ({app}), where Windows keeps the files the setup writes away from everything else. Open Start-Here.cmd from File Explorer instead.": "この画面はアプリ（{app}）の中で動いています。その中では、セットアップが書くファイルをWindowsが別の場所に分けてしまいます。エクスプローラーから Start-Here.cmd を開いてください。",
-  "This window runs inside an app ({app}), where Windows keeps the files the setup writes away from everything else. Run the setup from File Explorer or a PowerShell window instead.": "この画面はアプリ（{app}）の中で動いています。その中では、セットアップが書くファイルをWindowsが別の場所に分けてしまいます。エクスプローラーか、PowerShellの画面から実行してください。"
+  "This window runs inside an app ({app}), where Windows keeps the files the setup writes away from everything else. Run the setup from File Explorer or a PowerShell window instead.": "この画面はアプリ（{app}）の中で動いています。その中では、セットアップが書くファイルをWindowsが別の場所に分けてしまいます。エクスプローラーか、PowerShellの画面から実行してください。",
+  "… still working ({minutes} min {seconds} s). Don't close this window.": "… まだ作業中です（{minutes}分{seconds}秒）。この画面は閉じないでください。",
+  "Downloading Python and the packages. This takes a few minutes, and the window may show nothing for a while.": "Python とパッケージをダウンロードしています。数分かかり、しばらく何も表示されないことがあります。",
+  "Downloading and installing Ollama (about 2 GB). This takes a few minutes, and the window may show nothing for a while.": "Ollama をダウンロードして入れています（約2GB）。数分かかり、しばらく何も表示されないことがあります。",
+  "Closing Ollama's app; this build runs Ollama without a window…": "Ollama のアプリを閉じています（この構成では Ollama を窓なしで動かします）…",
+  "Starting the Ollama server…": "Ollama のサーバーを起動しています…",
+  "This takes about 10 to 30 minutes. Some steps show nothing for a few minutes: please don't close this window.": "全部で10〜30分ほどかかります。数分間なにも表示されない手順があります。この画面は閉じないでください。",
+  "When everything is done, Atlas Manager opens and this window closes by itself. If something goes wrong, a red message stays here.": "終わると Atlas Manager が開き、この画面は自分で閉じます。うまくいかないときは、赤い文字がここに残ります。"
 }

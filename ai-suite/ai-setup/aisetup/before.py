@@ -7,6 +7,7 @@ applies during its install, so the PC is finished when Atlas restarts it.
 from __future__ import annotations
 
 import json
+import re
 from typing import Callable
 
 from ailang import Messages, language_name
@@ -26,6 +27,8 @@ Rules:
 - Use only the ids in the list. Ask a short question when you can't tell.
 - "keep" is the complete list of ids to keep after this message, not just new ones.
 - Set "done" to true only when the person says they have nothing more to add.
+- On a new PC the keyboard may not type their language yet, so they may write it in Latin
+  letters (e.g. Japanese "nasi" or "nashi" = none: keep nothing).
 - Reply in {language}, briefly, in plain words.
 - Output JSON only: {{"reply": "...", "keep": ["bluetooth"], "done": false}}
 
@@ -33,9 +36,22 @@ Features this build turns off:
 {catalog}
 """
 
-HELP = """/list          what this build turns off
+HELP = """3 7            keep (or stop keeping) features 3 and 7 of the list; 0 keeps nothing
+/list          what this build turns off, with the numbers
 /keep <id>     keep a feature        /drop <id>   turn it off after all
 /done          finish and save       /help        this text"""
+
+# "3 7", "3,7", "３、７": numbers only, typed without an input method too.
+_SEPARATORS = re.compile(r"[\s,、，]+")
+
+
+def numbers(line: str) -> list[int] | None:
+    """The numbers in a line of numbers only, or None when it has anything else."""
+    parts = [p for p in _SEPARATORS.split(line.strip()) if p]
+    # isdecimal, not isdigit: "²" is a digit that int() refuses. int("３") is 3.
+    if not parts or not all(p.isdecimal() for p in parts):
+        return None
+    return [int(p) for p in parts]
 
 
 def parse(raw: str) -> tuple[str, list[str] | None, bool]:
@@ -71,9 +87,26 @@ class Consultation:
             self.out(_("Keeping: nothing yet (everything in the list will be turned off)"))
 
     def show_list(self) -> None:
-        for f in FEATURES:
+        for n, f in enumerate(FEATURES, 1):
             mark = "*" if f.id in self.keep else " "
-            self.out(f" {mark} {f.id:<22} {f.text()}")
+            self.out(f"{n:>3} {mark} {f.text()}")
+
+    def _choose(self, chosen: list[int]) -> bool:
+        """Numbers from the list: each one is kept, or no longer kept. 0 alone keeps nothing.
+        True to go on to saving."""
+        if chosen == [0]:
+            self.keep = []
+            return True
+        if not all(1 <= n <= len(FEATURES) for n in chosen):
+            self.out(_("Enter numbers from 1 to {last} (0 keeps nothing).", last=len(FEATURES)))
+            return False
+        for n in dict.fromkeys(chosen):
+            fid = FEATURES[n - 1].id
+            if fid in self.keep:
+                self.keep.remove(fid)
+            else:
+                self.keep.append(fid)
+        return True
 
     def _converse(self, line: str) -> bool:
         state = "Currently kept: " + (", ".join(self.keep) or "nothing")
@@ -96,6 +129,8 @@ class Consultation:
     def _command(self, line: str) -> bool:
         name, _sep, rest = line.partition(" ")
         name, rest = name.lower(), rest.strip()
+        if name in ("/keep", "/drop") and rest.isdecimal() and 1 <= int(rest) <= len(FEATURES):
+            rest = FEATURES[int(rest) - 1].id
         if name == "/help":
             self.out(_(HELP))
         elif name == "/list":
@@ -116,8 +151,11 @@ class Consultation:
 
     def run(self) -> list[str] | None:
         """The feature ids to keep, or None when the person stopped without saving."""
-        self.out(_("Tell me what you use this PC for: work, games, devices you connect, and so on."))
-        self.out(_("I'll keep only what you need. /list shows what this build turns off; /done saves."))
+        self.out(_("This build turns off these Windows features:"))
+        self.show_list()
+        self.out("")
+        self.out(_("Enter the numbers of the features to keep (e.g. 3 7). To keep nothing, enter 0."))
+        self.out(_("Or tell me in your own words what you use this PC for, and I'll choose."))
         self.show_keep()
         while True:
             try:
@@ -126,7 +164,13 @@ class Consultation:
                 return None
             if not line:
                 continue
-            done = self._command(line) if line.startswith("/") else self._converse(line)
+            chosen = numbers(line)
+            if chosen is not None:
+                done = self._choose(chosen)
+            elif line.startswith("/"):
+                done = self._command(line)
+            else:
+                done = self._converse(line)
             if done and self.confirm():
                 return self.keep
 

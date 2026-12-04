@@ -49,6 +49,9 @@ if ($package) {
 Write-Host (T 'First the local AI is set up, then you decide with it which Windows features this PC keeps, and then Atlas Manager installs Atlas.')
 Write-Host (T 'This installs uv, Python, Ollama and the AI models (several GB to download). Nothing is changed on Windows until Atlas Manager runs.')
 if (-not $Unattended -and -not (Confirm-Choice (T 'Start?'))) { exit 1 }
+Write-Host ''
+Write-Host (T 'This takes about 10 to 30 minutes. Some steps show nothing for a few minutes: please don''t close this window.') -ForegroundColor Yellow
+Write-Host (T 'When everything is done, Atlas Manager opens and this window closes by itself. If something goes wrong, a red message stays here.') -ForegroundColor Yellow
 
 # ---------------------------------------------------------------------------
 Write-Step (T 'A. The AI suite in {path}' @{ path = $InstallDir })
