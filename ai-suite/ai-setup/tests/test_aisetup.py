@@ -116,8 +116,8 @@ def test_plans_build_fixed_commands(tmp_path):
     wpn = next(a for a in actions.values() if a.target == "WpnService")
     service = make_plan(wpn, [], ctx)
     assert "RunAs" in service.argv[-1] and "'/d','2'" in service.argv[-1]
-    stisvc = next(a for a in actions.values() if a.target == "stisvc")
-    assert "'/d','3'" in make_plan(stisvc, [], ctx).argv[-1]
+    clipboard = next(a for a in actions.values() if a.target == "cbdhsvc")
+    assert "'/d','3'" in make_plan(clipboard, [], ctx).argv[-1]
     with pytest.raises(ValueError):
         make_plan(actions["search-roots"], [r"D:\missing"], ctx)
     with pytest.raises(ValueError):

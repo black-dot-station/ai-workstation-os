@@ -1,27 +1,23 @@
 ﻿<#
 .SYNOPSIS
     The first thing to run on a fresh Windows (Start-Here.cmd runs this): sets up the local
-    AI, talks about which features to keep, then opens Atlas Manager with this build's package.
+    AI, then opens Atlas Manager with this build's package.
 .DESCRIPTION
     Atlas changes nothing until the end, and the PC is finished when Atlas restarts it:
       1. The AI suite is copied to C:\aisuite and set up (setup.ps1): uv, Python, Ollama and
          both models. The AI is required, so any failure stops here.
-      2. A conversation with the AI decides which of this build's cuts the PC keeps
-         (aisetup plan). The plan goes to %ProgramData%\AtlasAI\plan.json.
-      3. %ProgramData%\AtlasAI\ready.json records that the AI works; the package refuses to
-         install without it.
-      4. Atlas Manager opens with the package next to Start-Here.cmd. Atlas applies the
-         plan during its install.
+      2. %ProgramData%\AtlasAI\ready.json records that the AI works; the package refuses to
+         install without it, because it turns off the Windows features the AI replaces.
+      3. Atlas Manager opens with the package next to Start-Here.cmd.
     Run it as the user who will use the PC; Atlas Manager asks for administrator rights itself.
 .EXAMPLE
     Start-Here.cmd
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File aisuite\windows\start.ps1 -Keep bluetooth,printing -Unattended
+    powershell -ExecutionPolicy Bypass -File aisuite\windows\start.ps1 -Unattended
 #>
 param(
     [string]$Dist,                    # folder with the .atlaspkg (default: the folder above the suite)
     [string]$InstallDir = 'C:\aisuite',
-    [string]$Keep,                    # feature ids to keep, without the conversation ('' keeps nothing)
     [switch]$Unattended,              # no questions
     [switch]$NoAtlas                  # get everything ready but don't open Atlas Manager
 )
@@ -46,12 +42,13 @@ $package = Get-AppPackageName
 if ($package) {
     Stop-Start (T 'This window runs inside an app ({app}), where Windows keeps the files the setup writes away from everything else. Open Start-Here.cmd from File Explorer instead.' @{ app = $package })
 }
-Write-Host (T 'First the local AI is set up, then you decide with it which Windows features this PC keeps, and then Atlas Manager installs Atlas.')
+Write-Host (T 'First the local AI is set up, then Atlas Manager installs Atlas.')
+Write-Host (T 'Atlas turns off the Windows features the AI replaces: search indexing, notifications, clipboard history, troubleshooters, Windows'' own AI and text recognition.')
 Write-Host (T 'This installs uv, Python, Ollama and the AI models (several GB to download). Nothing is changed on Windows until Atlas Manager runs.')
-if (-not $Unattended -and -not (Confirm-Choice (T 'Start?'))) { exit 1 }
 Write-Host ''
 Write-Host (T 'This takes about 10 to 30 minutes. Some steps show nothing for a few minutes: please don''t close this window.') -ForegroundColor Yellow
 Write-Host (T 'When everything is done, Atlas Manager opens and this window closes by itself. If something goes wrong, a red message stays here.') -ForegroundColor Yellow
+if (-not $Unattended -and -not (Confirm-Choice (T 'Start?'))) { exit 1 }
 
 # ---------------------------------------------------------------------------
 Write-Step (T 'A. The AI suite in {path}' @{ path = $InstallDir })
@@ -83,16 +80,7 @@ $env:AISUITE_LLM_URL = $llmUrl
 $env:AISUITE_MODEL = $model
 
 # ---------------------------------------------------------------------------
-Write-Step (T 'B. Which features this PC keeps')
-$planArgs = @('plan', '--url', $llmUrl, '--model', $model)
-# One argument: Windows PowerShell drops an empty one ('' = keep nothing) on its way to the program.
-if ($PSBoundParameters.ContainsKey('Keep')) { $planArgs += "--keep=$Keep" }
-elseif ($Unattended) { Stop-Start (T '-Unattended needs -Keep (the features to keep, or '''' for none).') }
-& $AiSetupExe @planArgs
-if ($LASTEXITCODE -ne 0) { Stop-Start (T 'No plan was saved.') }
-
-# ---------------------------------------------------------------------------
-Write-Step (T 'C. Checking the AI')
+Write-Step (T 'B. Checking the AI')
 $models = @($model, $DefaultEmbedModel)
 $have = Get-OllamaModels $llmUrl
 if ($null -eq $have) { Stop-Start (T 'Ollama at {url} doesn''t answer. Start Ollama and run this again.' @{ url = $llmUrl }) }
@@ -111,11 +99,13 @@ $ready = [ordered]@{
 }
 New-Item -ItemType Directory -Force -Path $AtlasAiDir | Out-Null
 $readyPath = Join-Path $AtlasAiDir 'ready.json'
+# Earlier versions let the PC keep some of the cuts (plan.json); every cut now replaces a feature.
+Remove-Item -LiteralPath (Join-Path $AtlasAiDir 'plan.json') -Force -ErrorAction SilentlyContinue
 [IO.File]::WriteAllText($readyPath, ($ready | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
 Write-Ok (T 'The AI is ready ({path})' @{ path = $readyPath })
 
 # ---------------------------------------------------------------------------
-Write-Step (T 'D. Atlas Manager')
+Write-Step (T 'C. Atlas Manager')
 $package = Get-ChildItem -LiteralPath $Dist -Filter '*.atlaspkg' -File -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $package) { Stop-Start (T 'No .atlaspkg file is in {path}.' @{ path = $Dist }) }
@@ -154,7 +144,7 @@ $managerArgs = @('--package', "`"$($package.FullName)`"")
 try { Start-Process -FilePath $manager -ArgumentList $managerArgs -Verb RunAs -ErrorAction Stop }
 catch { Start-Process -FilePath $manager -ArgumentList $managerArgs }
 Write-Host ''
-Write-Host (T 'Atlas Manager is opening with the package. Install it there: Atlas applies the features you chose to keep, and the PC restarts when it is done.')
+Write-Host (T 'Atlas Manager is opening with the package. Install it there: the PC restarts when it is done.')
 Write-Host (T 'After the restart the AI tools start at sign-in. "AI setup" in the Start menu changes the features later.')
 # This window closes now (Start-Here.cmd): left open, it keeps Atlas Manager from updating
 # Windows Terminal while it gets Windows ready.

@@ -2,7 +2,7 @@
 
 - Atlas's own launchers in %WINDIR%\\AtlasDesktop (they handle admin rights and
   record the choice themselves).
-- The services this build turned off without an Atlas launcher
+- The services this build turned off because the AI suite replaces them
   (disable-ai-workstation-extras), put back to their Windows start type.
 - A few settings of the AI suite.
 
@@ -39,12 +39,8 @@ RISKY = {
 # Services that disable-ai-workstation-extras sets to Disabled, with the Windows
 # start type used when Atlas's backup (winServices.reg) has no value: 2 automatic, 3 manual.
 CUSTOM_SERVICES: dict[str, int] = {
-    "WpnService": 2, "WpnUserService": 2, "cbdhsvc": 3, "CDPUserSvc": 2, "OneSyncSvc": 2,
-    "DPS": 2, "WdiServiceHost": 3, "WdiSystemHost": 3, "TrkWks": 2, "DusmSvc": 2,
-    "XblAuthManager": 3, "XblGameSave": 3, "XboxNetApiSvc": 3, "XboxGipSvc": 3, "iphlpsvc": 2, "NcaSvc": 3,
-    "SensorService": 3, "SensrSvc": 3, "SensorDataService": 3, "SCardSvr": 3, "ScDeviceEnum": 3,
-    "CertPropSvc": 3, "stisvc": 3, "WSAIFabricSvc": 3, "WbioSrvc": 3, "RetailDemo": 3,
-    "wisvc": 3, "SEMgrSvc": 3, "WalletService": 3, "PhoneSvc": 3,
+    "WpnService": 2, "WpnUserService": 2, "cbdhsvc": 3,
+    "DPS": 2, "WdiServiceHost": 3, "WdiSystemHost": 3, "WSAIFabricSvc": 3,
 }
 
 
@@ -57,7 +53,7 @@ def start_name(start: int | None) -> str:
 @dataclass
 class Action:
     id: str
-    kind: str                 # atlas | service | hypervisor | search-roots | index | model | restart | diag
+    kind: str                 # atlas | service | search-roots | index | model | restart | diag
     label: str                # texts: in the user's language (Atlas's own names as they are)
     group: str = ""
     target: str = ""          # launcher path, service name, ...
@@ -108,9 +104,6 @@ def service_actions() -> list[Action]:
 def suite_actions() -> list[Action]:
     suite = _("AI suite")
     return [
-        Action(id="hv-on", kind="hypervisor", group=_("Turned off by this build"),
-               label=_("Turn the hypervisor back on (needed for WSL2, Docker, Windows Sandbox and VBS)"),
-               admin=_("the Windows confirmation prompt (UAC)"), reboot=True),
         Action(id="search-roots", kind="search-roots", group=suite,
                label=_("Choose the folders that meaning search indexes"),
                args_help=_("one or more absolute folder paths")),

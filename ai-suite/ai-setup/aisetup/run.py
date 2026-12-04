@@ -97,11 +97,6 @@ def make_plan(action: Action, args: list[str], ctx: Context) -> Plan:
                                     start=_("Automatic") if start == 2 else _("Manual")),
                     argv=_elevated("reg.exe", ["add", key, "/v", "Start", "/t", "REG_DWORD", "/d", str(start), "/f"]),
                     after=_("Takes effect after a restart."))
-    if kind == "hypervisor":
-        return Plan(action, args, _("Load the hypervisor at startup ({command})",
-                                    command="bcdedit /set hypervisorlaunchtype auto"),
-                    argv=_elevated("bcdedit.exe", ["/set", "hypervisorlaunchtype", "auto"]),
-                    after=_("Takes effect after a restart. GPU performance may drop slightly."))
     if kind == "search-roots":
         roots = [a.strip().strip('"') for a in args if a.strip()]
         if not roots:

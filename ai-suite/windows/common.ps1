@@ -13,8 +13,8 @@ $LogDir = Join-Path $env:LOCALAPPDATA 'aisuite\logs'
 $AiSetupExe = Join-Path $SuiteRoot '.venv\Scripts\aisetup.exe'
 $DefaultModel = 'bonsai-2:27b'   # LLM for aidiag, aitext and aisetup
 $DefaultEmbedModel = 'bge-m3'    # embedding model for aisearch
-# What start.ps1 leaves for the Atlas package: the plan of features to keep, and proof that
-# the AI is ready (the package won't install without it).
+# What start.ps1 leaves for the Atlas package: proof that the AI is ready (the package won't
+# install without it).
 $AtlasAiDir = Join-Path $env:ProgramData 'AtlasAI'
 
 # ---------------------------------------------------------------------------

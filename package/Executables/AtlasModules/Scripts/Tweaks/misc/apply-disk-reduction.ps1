@@ -23,20 +23,6 @@ function Invoke-Native {
 
 $system32 = [Environment]::SystemDirectory
 
-# Capabilities the AI setup chose to keep before the install (%ProgramData%\AtlasAI\plan.json,
-# see apply-ai-keep-plan). 'Recall' there keeps Recall.
-$keptCapabilities = @()
-$planPath = Join-Path -Path $env:ProgramData -ChildPath 'AtlasAI\plan.json'
-if (Test-Path -LiteralPath $planPath -PathType Leaf) {
-    try {
-        $plan = [IO.File]::ReadAllText($planPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
-        if ([int]$plan.version -eq 1) { $keptCapabilities = @($plan.keep.capabilities | ForEach-Object { [string]$_ }) }
-    }
-    catch {
-        Write-AtlasLog -Level Warning -Message "Disk reduction: the AI keep plan can't be read, so every capability goes: $($_.Exception.Message)"
-    }
-}
-
 # 1. Windows Search index. Indexing is disabled by apply-memory-reduction, which stops
 #    WSearch but leaves Windows.edb behind; aisearch keeps its own small index instead.
 Invoke-DiskStep -Label 'removing the Windows Search index' -Action {
@@ -47,21 +33,11 @@ Invoke-DiskStep -Label 'removing the Windows Search index' -Action {
     if (Test-Path -LiteralPath $data) { Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction Stop }
 }
 
-# 2. Windows capabilities this PC doesn't use. Speech is replaced by nothing on purpose
-#    (no voice input or Narrator voices); face sign-in can't work with WbioSrvc disabled,
-#    and scanning can't work with stisvc disabled. Windows OCR goes too: the AI suite reads
-#    text on screen with its own model (Ctrl+Alt+S), so the Snipping Tool's text actions
-#    stop working. The IME stays.
-$capabilityPrefixes = @(
-    'Language.Speech~~~', 'Language.TextToSpeech~~~', 'Language.Handwriting~~~', 'Language.OCR~~~',
-    'Hello.Face.', 'MathRecognizer~~~~', 'Browser.InternetExplorer~~~~',
-    'Media.WindowsMediaPlayer~~~~', 'Print.Fax.Scan~~~~'
-)
-foreach ($kept in @($capabilityPrefixes | Where-Object { $keptCapabilities -contains $_ })) {
-    Write-AtlasLog -Message "Disk reduction: keeping $kept (AI keep plan)."
-}
-$capabilityPrefixes = @($capabilityPrefixes | Where-Object { $keptCapabilities -notcontains $_ })
-Invoke-DiskStep -Label 'removing unused Windows capabilities' -Action {
+# 2. Windows' own text recognition (OCR): the AI suite reads text on screen with its own model
+#    (Ctrl+Alt+S), so the Snipping Tool's text actions stop working. Only what the AI suite
+#    replaces goes; speech, handwriting and the rest stay as Atlas leaves them. The IME stays.
+$capabilityPrefixes = @('Language.OCR~~~')
+Invoke-DiskStep -Label 'removing Windows text recognition' -Action {
     $installed = @(Dism\Get-WindowsCapability -Online -ErrorAction Stop | Where-Object {
             $name = [string]$_.Name
             [string]$_.State -eq 'Installed' -and @($capabilityPrefixes | Where-Object { $name.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
@@ -76,22 +52,6 @@ Invoke-DiskStep -Label 'removing unused Windows capabilities' -Action {
         catch {
             Write-AtlasLog -Level Warning -Message "Disk reduction: capability $($capability.Name) stays: $($_.Exception.Message)" -ErrorRecord $_
         }
-    }
-}
-
-# 2b. Recall's files (Copilot+ PCs only). Atlas's policies already keep it off; the AI
-#     suite's chat answers about the screen only when asked, and keeps nothing.
-Invoke-DiskStep -Label 'removing Recall' -Action {
-    if ($keptCapabilities -contains 'Recall') {
-        Write-AtlasLog -Message 'Disk reduction: keeping Recall (AI keep plan).'
-        return
-    }
-    $recall = Dism\Get-WindowsOptionalFeature -Online -FeatureName Recall -ErrorAction SilentlyContinue
-    if ($recall -and [string]$recall.State -notin @('DisabledWithPayloadRemoved')) {
-        Invoke-Native -FilePath (Join-Path $system32 'dism.exe') `
-            -ArgumentList @('/Online', '/Disable-Feature', '/FeatureName:Recall', '/Remove', '/NoRestart', '/Quiet') `
-            -AllowedExitCodes @(0, 3010)
-        Write-AtlasLog -Message 'Disk reduction: removed Recall.'
     }
 }
 

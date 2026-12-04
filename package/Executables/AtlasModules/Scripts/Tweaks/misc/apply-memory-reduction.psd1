@@ -1,15 +1,10 @@
 @{
-    Name        = 'Apply Memory Reduction'
-    # Custom build: turns off resident services and features through their toggles to lower
-    # memory use. Each state is recorded, so the AtlasDesktop launchers can turn it back on.
-    Description = 'Turns off SuperFetch (SysMain), Search indexing, Game Bar and fullscreen optimisations, Bluetooth, printing, the SMB client and network discovery through their toggles to reduce memory use. Bluetooth devices, printers, network shares and Windows Search stop working while these are off. Features that the AI setup chose to keep are turned back on by apply-ai-keep-plan.'
+    Name        = 'Turn Off Search Indexing for the AI Search'
+    # Custom build: the AI suite's meaning search (aisearch) replaces Windows Search indexing,
+    # so the indexer is turned off through its toggle. Only features the AI suite replaces are
+    # turned off by this build; everything else stays as Atlas sets it.
+    Description = 'Turns off Windows Search indexing through its toggle; the AI suite''s meaning search replaces it. Searching file contents from Start and File Explorer becomes slower.'
     Toggle      = @(
-        @{ Name = 'SuperFetch'; State = 'Disable' }
         @{ Name = 'Indexing'; State = 'Disable' }
-        @{ Name = 'FSOGameBar'; State = 'Disable' }
-        @{ Name = 'Bluetooth'; State = 'Disable' }
-        @{ Name = 'Printing'; State = 'Disable' }
-        @{ Name = 'LanmanWorkstation'; State = 'Disable' }
-        @{ Name = 'NetworkDiscovery'; State = 'Disable' }
     )
 }

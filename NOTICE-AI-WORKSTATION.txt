@@ -8,16 +8,20 @@ AtlasOS is licensed under the GNU General Public License v3.0 (LICENSE). This bu
 distributed under the same licence, with its full source in its repository.
 
 What this build changes:
-- Turns off more Windows features to free memory and disk for local AI on an NVIDIA GPU:
-  apply-memory-reduction, disable-ai-workstation-extras and apply-disk-reduction
+- Adds a local AI suite (ai-suite): meaning search, diagnosis, proofreading and translation
+  hotkeys, AI chat about the screen and your files, screen text reading, clipboard history
+  and notifications. Every model runs in Ollama on the PC's NVIDIA GPU.
+- Turns off only the Windows features the AI suite replaces: Search indexing, notifications,
+  clipboard history, troubleshooters and diagnostics, Windows' own AI features (WSAIFabricSvc)
+  and Windows' text recognition (OCR); everything else stays as Atlas sets it. To free disk
+  for the models it also turns off System Restore, makes installed updates permanent
+  (/ResetBase) and compresses Windows files (CompactOS). See apply-memory-reduction,
+  disable-ai-workstation-extras and apply-disk-reduction
   (package/Executables/AtlasModules/Scripts/Tweaks/misc).
-- Adds a local AI suite (ai-suite) that replaces some of them: meaning search, diagnosis,
-  proofreading and translation hotkeys, AI chat about the screen and your files, screen
-  text reading, clipboard history and notifications. Every model runs in Ollama on the PC.
 - The AI is required: Start-Here.cmd sets it up before Atlas changes anything, and the
   package refuses to install until the AI answers (Test-AtlasAiReady in Install-Atlas.ps1).
-- Before Atlas, a conversation with the local AI decides which of these cuts the PC keeps;
-  the package puts those back at the end of its install (apply-ai-keep-plan).
+- After Atlas, "AI setup" in the Start menu turns features back on by talking with the
+  local AI.
 - Messages follow the Windows display language; languages without a shipped translation
   are translated once by the local AI during setup.
 - Suggested extras: the package marks turning off hibernation, removing Microsoft Edge and

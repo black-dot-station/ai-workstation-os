@@ -204,8 +204,11 @@ if ($NoTasks) {
     Write-Warn (T '-NoTasks was given, so no tasks are registered.')
 } else {
     foreach ($task in Get-SuiteTasks) {
-        # Registered already in 4/7 when it started the server: left running as it is.
-        if ($registered[$task.Name]) { Write-Ok $task.Label; continue }
+        # Registered already in 4/7, or its server is running: left as it is, because registering
+        # a running task again restarts it.
+        $running = $task.Name -eq 'ollama' -and
+            (Get-ScheduledTask -TaskPath $TaskPath -TaskName 'ollama' -ErrorAction SilentlyContinue).State -eq 'Running'
+        if ($registered[$task.Name] -or $running) { Write-Ok $task.Label; continue }
         Register-SuiteTask $task
     }
     if (-not $NoStart) {

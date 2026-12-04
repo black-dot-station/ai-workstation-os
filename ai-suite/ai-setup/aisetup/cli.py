@@ -18,9 +18,6 @@ _ = Messages("aisetup")
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if argv[:1] == ["plan"]:            # before Atlas: decide what to keep (plan.py)
-        from .plan import main as plan_main
-        return plan_main(argv[1:])
     parser = argparse.ArgumentParser(prog="aisetup", description=__doc__)
     parser.add_argument("--model", help=_("model name (default: the environment variable AISUITE_MODEL)"))
     parser.add_argument("--url", help=_("LLM server (default: Ollama; if it isn't found, Strata at {url} is tried too)",

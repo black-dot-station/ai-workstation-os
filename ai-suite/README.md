@@ -9,11 +9,12 @@ AtlasOSで止めたWindowsの機能を、手元のNVIDIA GPUで動かすAIで補
 | [aidiag](ai-diag/README.md) 診断 | 不具合の原因調べ | 診断ポリシーサービス（DPS、WDI） |
 | [aitext](ai-text/README.md) ホットキーのAI | 校正・翻訳、AIチャット（画面・自分のファイルにも質問）、画面の文字の読み取り、クリップボード履歴 | スペルチェック、Copilot、Windows OCR、クリップボード履歴（cbdhsvc） |
 | [ainotify](ai-notify/README.md) 通知 | 終了やエラーの知らせ | プッシュ通知サービス（WpnService） |
-| [aisetup](ai-setup/README.md) AIセットアップ | Atlasの前に残す機能を相談し、あとからも会話で戻す | （インストール前後の設定） |
+| [aisetup](ai-setup/README.md) AIセットアップ | Atlasのあとで、止めた機能を会話で戻す | （インストール後の設定） |
 
 ## 入れる順番（Atlasより先にAI）
 
-AIは必須です。このビルドのAtlasは、AIで補う前提でWindowsの機能を止めるので、AIの準備ができていないと入りません。
+AIは必須です。このビルドのAtlasは、AIで補った機能（検索の索引、通知、クリップボード履歴、トラブルシューティング、Windows自身のAI、文字認識）を止めるので、AIの準備ができていないと入りません。
+止めるのは、AIで補った機能だけです。Bluetooth、印刷、共有フォルダ、WSL2などは、Atlasの標準のままです。止める機能を選ぶ画面はありません。
 
 1. Windowsを入れ、NVIDIAのドライバを入れます。`nvidia-smi` が動けば準備完了です。
 2. 配布フォルダの `Start-Here.cmd` を、使う人のアカウントで、エクスプローラーからダブルクリックします（「管理者として実行」はしません）。
@@ -24,13 +25,11 @@ AIは必須です。このビルドのAtlasは、AIで補う前提でWindowsの�
 
    - A. このフォルダを `C:\aisuite` にコピーし、`setup.ps1 -Unattended` でAIを入れます（uv、Python、Ollama、モデル2つ）。どこかで失敗したらそこで止まります。もう一度実行すると、済んだところは飛ばします。
      Ollamaは、アプリの窓を閉じ、サインイン時の自動起動（と裏での自動更新）を止めて、サーバーだけを窓なしで動かします（タスク `\aisuite\ollama`。アプリが起動したサーバーも止めて、このタスクで起動し直します）。Ollamaのアプリはスタートメニューから開けます。
-   - B. AIと相談して、このビルドが止める機能のうち残すものを決めます（`aisetup plan`）。
-     番号つきの一覧が出るので、番号（例: `3 7`、何も残さないなら `0`）でも選べます。日本語入力の設定がまだでも答えられます。結果は `%ProgramData%\AtlasAI\plan.json` に保存します。
-   - C. Ollamaとモデルが応答するか確かめ、`%ProgramData%\AtlasAI\ready.json` を書きます。
-   - D. Atlas Manager 0.6.2 を、横にある `.atlaspkg` を指定して開きます。`AtlasManager.exe` が横になければGitHubから取得し、SHA-256を確かめます。
+   - B. Ollamaとモデルが応答するか確かめ、`%ProgramData%\AtlasAI\ready.json` を書きます。
+   - C. Atlas Manager 0.6.2 を、横にある `.atlaspkg` を指定して開きます。`AtlasManager.exe` が横になければGitHubから取得し、SHA-256を確かめます。
      うまくいくと、この黒い画面は自分で閉じます（開いたままだと、Atlas Managerの「準備」でWindows Terminalの更新が失敗するため）。失敗したときは開いたまま止まります。
 3. Atlas Managerでインストールします。パッケージは `ready.json` を確かめ、AIが応答しなければ入りません。
-   インストールの最後に、相談で残すと決めた機能を元に戻します（`apply-ai-keep-plan`）。再起動したら完成で、AIのツールはサインイン時に起動します。
+   再起動したら完成で、AIのツールはサインイン時に起動します。
    新しいWindowsでは、Atlas Managerの画面は次のように進みます（VMで確認済み）。
    - 準備: Windowsの更新を自分で入れ、必要なら再起動します。再起動のあとAtlas Managerは自分で開き直し、管理者の確認がもう一度出ます。
    - 設定の選択: 「追加オプション」の休止状態のオフ、Edgeの削除、ブラウザーのインストールは、公式のAtlas Managerでは最初は選ばれていません。必要なら自分でチェックします。
@@ -40,8 +39,7 @@ AIは必須です。このビルドのAtlasは、AIで補う前提でWindowsの�
    - 同じPCにほかのWindowsがあると、Atlasはディスクの掃除を飛ばします（ほかのWindowsのファイルに触らないため）。
 
 `start.ps1` のオプション:
-- `-Keep bluetooth,printing`: 相談せずに残す機能を指定します（`''` で何も残さない）。一覧は `C:\aisuite\.venv\Scripts\aisetup.exe plan --list`。
-- `-Unattended`: 何も聞きません（`-Keep` が必要です）。
+- `-Unattended`: 何も聞きません。
 - `-NoAtlas`: 準備だけして、Atlas Managerは開きません。
 - `-InstallDir <フォルダ>`: 既定は `C:\aisuite`（空白を含まない場所）。
 
