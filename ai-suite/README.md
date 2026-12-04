@@ -17,6 +17,7 @@ AIは必須です。このビルドのAtlasは、AIで補う前提でWindowsの�
 
 1. Windowsを入れ、NVIDIAのドライバを入れます。`nvidia-smi` が動けば準備完了です。
 2. 配布フォルダの `Start-Here.cmd` を、使う人のアカウントで実行します（「管理者として実行」はしません）。
+   ダウンロードしたzipから展開した場合は「発行元を確認できませんでした」と警告が出るので、「実行」を押します。
    `windows\start.ps1` が次を順に進めます。Atlas Managerが動くまで、Windowsは何も変えません。
 
    - A. このフォルダを `C:\aisuite` にコピーし、`setup.ps1 -Unattended` でAIを入れます（uv、Python、Ollama、モデル2つ）。どこかで失敗したらそこで止まります。もう一度実行すると、済んだところは飛ばします。
@@ -25,6 +26,11 @@ AIは必須です。このビルドのAtlasは、AIで補う前提でWindowsの�
    - D. Atlas Manager 0.6.2 を、横にある `.atlaspkg` を指定して開きます。`AtlasManager.exe` が横になければGitHubから取得し、SHA-256を確かめます。
 3. Atlas Managerでインストールします。パッケージは `ready.json` を確かめ、AIが応答しなければ入りません。
    インストールの最後に、相談で残すと決めた機能を元に戻します（`apply-ai-keep-plan`）。再起動したら完成で、AIのツールはサインイン時に起動します。
+   新しいWindowsでは、Atlas Managerの画面は次のように進みます（VMで確認済み）。
+   - 準備: Windowsの更新を自分で入れ、必要なら再起動します。再起動のあとAtlas Managerは自分で開き直し、管理者の確認がもう一度出ます。
+   - 設定の選択: 「追加オプション」の休止状態のオフ、Edgeの削除、ブラウザーのインストールは、公式のAtlas Managerでは最初は選ばれていません。必要なら自分でチェックします。
+   - Windows セキュリティ: Defenderのスイッチ4つ（リアルタイム保護、クラウド提供の保護、サンプルの自動送信、改ざん防止）を一時的にオフにします。
+   - インストール: 終わると再起動します。そのあとAtlas Managerが「保護をオンに戻してください」と出すので、Windows セキュリティでオンに戻します。
 
 `start.ps1` のオプション:
 - `-Keep bluetooth,printing`: 相談せずに残す機能を指定します（`''` で何も残さない）。一覧は `C:\aisuite\.venv\Scripts\aisetup.exe plan --list`。

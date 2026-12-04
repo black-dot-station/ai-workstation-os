@@ -20,9 +20,11 @@ What this build changes:
   the package puts those back at the end of its install (apply-ai-keep-plan).
 - Messages follow the Windows display language; languages without a shipped translation
   are translated once by the local AI during setup.
-- Different defaults in Atlas Manager: turning off hibernation, removing Microsoft Edge and
-  installing another browser are pre-selected. You can change each of them in Atlas Manager
-  before installing. Microsoft Defender stays by default, as in AtlasOS.
+- Suggested extras: the package marks turning off hibernation, removing Microsoft Edge and
+  installing another browser as defaults, but the official Atlas Manager 0.6.2 starts the
+  optional extras from its own built-in defaults. Tick them in Atlas Manager's optional
+  extras ("追加オプション" in Japanese) if you want them. Microsoft Defender stays by default,
+  as in AtlasOS.
 
 Third-party software that Start-Here.cmd downloads under its own licence: uv, Python,
 Ollama, the AI models (bonsai-2:27b, bge-m3) and the official Atlas Manager 0.6.2.

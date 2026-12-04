@@ -66,9 +66,18 @@ $AiSetupExe = Join-Path $SuiteRoot '.venv\Scripts\aisetup.exe'
 if ($LASTEXITCODE -ne 0) { Stop-Start (T 'The AI setup did not finish.') }
 $script:SuiteMessages = $null   # setup may have made a translation for this language
 
+# Where the AI is and which model it uses. setup.ps1 saves these for the user, but this window
+# was started before that (from Explorer, whose environment is older still), so they are read
+# from the user's settings here and handed to the tools explicitly.
+$llmUrl = Get-LlmUrl
+$model = [Environment]::GetEnvironmentVariable('AISUITE_MODEL', 'User')
+if (-not $model) { $model = $DefaultModel }
+$env:AISUITE_LLM_URL = $llmUrl
+$env:AISUITE_MODEL = $model
+
 # ---------------------------------------------------------------------------
 Write-Step (T 'B. Which features this PC keeps')
-$planArgs = @('plan')
+$planArgs = @('plan', '--url', $llmUrl, '--model', $model)
 if ($PSBoundParameters.ContainsKey('Keep')) { $planArgs += @('--keep', $Keep) }
 elseif ($Unattended) { Stop-Start (T '-Unattended needs -Keep (the features to keep, or '''' for none).') }
 & $AiSetupExe @planArgs
@@ -76,16 +85,12 @@ if ($LASTEXITCODE -ne 0) { Stop-Start (T 'No plan was saved.') }
 
 # ---------------------------------------------------------------------------
 Write-Step (T 'C. Checking the AI')
-$llmUrl = Get-LlmUrl
-$models = @(
-    $(if ([Environment]::GetEnvironmentVariable('AISUITE_MODEL', 'User')) { [Environment]::GetEnvironmentVariable('AISUITE_MODEL', 'User') } else { $DefaultModel }),
-    $DefaultEmbedModel
-)
+$models = @($model, $DefaultEmbedModel)
 $have = Get-OllamaModels $llmUrl
 if ($null -eq $have) { Stop-Start (T 'Ollama at {url} doesn''t answer. Start Ollama and run this again.' @{ url = $llmUrl }) }
-foreach ($model in $models) {
-    if (-not (Test-ModelPresent $have $model)) { Stop-Start (T '{model} is missing from Ollama.' @{ model = $model }) }
-    Write-Ok (T '{model} is ready' @{ model = $model })
+foreach ($name in $models) {
+    if (-not (Test-ModelPresent $have $name)) { Stop-Start (T '{model} is missing from Ollama.' @{ model = $name }) }
+    Write-Ok (T '{model} is ready' @{ model = $name })
 }
 if (-not (Test-Path -LiteralPath $PythonW)) { Stop-Start (T '{path} is missing. Check the package install in step 3.' @{ path = $PythonW }) }
 $ready = [ordered]@{
