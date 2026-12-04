@@ -247,6 +247,20 @@ Write-Ok (T 'Added {n} icons to the desktop and to "AI Workstation" in the Start
 if (-not (Test-Path $RunOnceKey)) { $null = New-Item -Path $RunOnceKey }
 Set-ItemProperty -Path $RunOnceKey -Name $RunOnceName -Value ('"{0}" -m aitext.cli guide' -f $PythonW)
 Write-Ok (T '"What the AI can do" opens once at the next sign-in')
+foreach ($menu in $Menus) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($menu.Key)
+    try {
+        $key.SetValue('', $menu.Text)
+        $key.SetValue('Icon', (Join-Path $IconDir ($menu.Icon + '.ico')))
+        $key.SetValue('MultiSelectModel', 'Single')
+        $command = $key.CreateSubKey('command')
+        $command.SetValue('', $menu.Command)
+        $command.Close()
+    } finally { $key.Close() }
+}
+Write-Ok (T 'Added "Summarise or ask with AI" and "Open in AI Editor" to the right-click menu')
+if (Set-UserPathEntry $BinDir $true) { Send-EnvironmentChange }
+Write-Ok (T 'Added the "ai" command to Command Prompt and PowerShell (in windows opened from now on)')
 
 Write-Host ''
 Write-Host (T 'The AI suite is set up.')
@@ -259,7 +273,9 @@ Write-Host ('  ' + (T 'History         Ctrl+Alt+V (clipboard history; the AI fin
 Write-Host ('  ' + (T 'Diagnosis       uv run aidiag check  /  uv run aidiag ask <symptom>'))
 Write-Host ('  ' + (T 'Notifications   bottom right; uv run ainotify wrap -- <command> tells you when it ends'))
 Write-Host ('  ' + (T 'AI setup        the "AI setup" icon (turn features back on by talking)'))
-Write-Host ('  ' + (T 'Icons           on the desktop: What the AI can do, AI chat, Screen text, Clipboard history, AI Explorer, PC check, AI setup'))
+Write-Host ('  ' + (T 'Icons           on the desktop: What the AI can do, AI chat, Screen text, Clipboard history, AI Explorer, AI Editor, PC check, AI setup'))
+Write-Host ('  ' + (T 'Command line    ai <what you want to do> (the AI writes the command); <command> | ai explains the output'))
+Write-Host ('  ' + (T 'Right-click     a file or folder: Summarise or ask with AI; a script: Open in AI Editor'))
 Write-Host ('  ' + (T 'Manage          powershell -File windows\aisuite.ps1 status|start|stop|logs'))
 Write-Host ('  ' + (T 'Logs            {path}' @{ path = $LogDir }))
 Write-Host ''

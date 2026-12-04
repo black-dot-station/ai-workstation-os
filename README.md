@@ -10,7 +10,7 @@
 > **AI Workstation OS は AtlasOS の非公式な派生版です（Atlasチームとは無関係です）。** NVIDIAのGPUで動くローカルAIのために、
 > Windowsの機能の一部をローカルAI（Ollama）で補い、補った機能だけを止めます。ほかはAtlasの標準のままです。AIは必須です。
 > 配布ファイルの `Start-Here.cmd` を実行すると、AIの準備 → Atlas Manager の順に進みます。
-> AIの機能はデスクトップのアイコン（AIでできること、AIチャット、AIエクスプローラーなど）から使えます。
+> AIの機能はデスクトップのアイコン（AIでできること、AIチャット、AIエクスプローラー、AIエディタなど）、右クリック、コマンドの `ai` から使えます。
 > 表示はWindowsの表示言語に合わせます。
 
 <h1 align="center">

@@ -28,6 +28,8 @@ foreach ($path in @($Shortcuts) + @($OldShortcuts)) {
 }
 if ((Test-Path $StartMenuDir) -and -not (Get-ChildItem -Force $StartMenuDir)) { Remove-Item -Force $StartMenuDir }
 Remove-ItemProperty -Path $RunOnceKey -Name $RunOnceName -ErrorAction SilentlyContinue
+foreach ($menu in $Menus) { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($menu.Key, $false) }
+if (Set-UserPathEntry $BinDir $false) { Send-EnvironmentChange }
 
 if ($RemoveData) {
     Write-Step (T 'Removing the data')

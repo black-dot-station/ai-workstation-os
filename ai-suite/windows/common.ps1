@@ -111,6 +111,7 @@ $Icons = @(
     @{ Name = (T 'Screen text'); Target = $PythonW; Args = '-m aitext.cli open screen'; Icon = 'ai-screen'; Info = (T 'Read, translate or explain the text in a part of the screen (also Ctrl+Alt+S)') }
     @{ Name = (T 'Clipboard history'); Target = $PythonW; Args = '-m aitext.cli open clip'; Icon = 'ai-clip'; Info = (T 'What you copied earlier, found by meaning (also Ctrl+Alt+V)') }
     @{ Name = (T 'AI Explorer'); Target = $PythonW; Args = '-m aitext.cli explorer'; Icon = 'ai-explorer'; Info = (T 'Find files by what they are about; summarise them or ask about them') }
+    @{ Name = (T 'AI Editor'); Target = $PythonW; Args = '-m aitext.cli editor'; Icon = 'ai-editor'; Info = (T 'Say what you want and the AI writes the PowerShell, batch or Python code; it explains, fixes and runs it') }
     @{ Name = (T 'PC check'); Target = (Join-Path $env:SystemRoot 'System32\cmd.exe'); Args = ('/c ""{0}" check --hours 24 & pause"' -f $AiDiagExe); Icon = 'ai-check'; Info = (T 'Read the last day of Windows records and explain the problems') }
     @{ Name = (T 'AI setup'); Target = $AiSetupExe; Args = '--pause'; Icon = 'ai-setup'; Info = (T 'Talk with the AI about which features this PC needs, and turn them back on') }
 )
@@ -123,6 +124,41 @@ $OldShortcuts = @(Join-Path ([Environment]::GetFolderPath('Programs')) ((T 'AI s
 # Shows "What the AI can do" once, at the next sign-in (after Atlas's restart).
 $RunOnceKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
 $RunOnceName = 'AISuiteGuide'
+
+# The right-click menu (keys under HKCU, written with .NET: '*' is a wildcard to PowerShell's paths).
+# Single: one window per click, not one per selected file.
+$EditorExtensions = @('.ps1', '.psm1', '.bat', '.cmd', '.py', '.txt', '.md', '.json', '.ini', '.log', '.csv', '.xml')
+$Menus = @(
+    @{ Key = 'Software\Classes\*\shell\AISuite.Ask'; Text = (T 'Summarise or ask with AI'); Icon = 'ai-explorer'; Command = ('"{0}" -m aitext.cli explorer "%1"' -f $PythonW) }
+    @{ Key = 'Software\Classes\Directory\shell\AISuite.Ask'; Text = (T 'Summarise or ask with AI'); Icon = 'ai-explorer'; Command = ('"{0}" -m aitext.cli explorer "%1"' -f $PythonW) }
+) + @(foreach ($extension in $EditorExtensions) {
+    @{ Key = "Software\Classes\SystemFileAssociations\$extension\shell\AISuite.Edit"; Text = (T 'Open in AI Editor'); Icon = 'ai-editor'; Command = ('"{0}" -m aitext.cli editor "%1"' -f $PythonW) }
+})
+
+# "ai" in Command Prompt and PowerShell: bin\ai.cmd, on the user's PATH.
+$BinDir = Join-Path $SuiteRoot 'bin'
+
+function Set-UserPathEntry([string]$Dir, [bool]$Present) {
+    <# Add or remove a folder in the user's PATH. Read and written as REG_EXPAND_SZ, so entries
+       like %USERPROFILE%\... stay as they are. True when PATH changed. #>
+    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
+    try {
+        $raw = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $parts = @($raw -split ';' | Where-Object { $_ -and ($_.TrimEnd('\') -ne $Dir.TrimEnd('\')) })
+        if ($Present) { $parts += $Dir }
+        $new = $parts -join ';'
+        if ($new -eq $raw) { return $false }
+        $key.SetValue('Path', $new, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+        return $true
+    } finally { $key.Close() }
+}
+
+function Send-EnvironmentChange {
+    <# Tell Windows the user environment changed (new windows then see the new PATH). Setting a user
+       variable through .NET sends that message; this one is set and removed at once. #>
+    [Environment]::SetEnvironmentVariable('AISUITE_REFRESH', '1', 'User')
+    [Environment]::SetEnvironmentVariable('AISUITE_REFRESH', $null, 'User')
+}
 
 # name, module and arguments, when it runs, what it is. Local: only when Ollama runs on this PC.
 $Tasks = @(

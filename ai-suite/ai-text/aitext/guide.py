@@ -6,7 +6,9 @@ mystery that gets removed for taking up space.
 
 from __future__ import annotations
 
+import base64
 import json
+import os
 import queue
 import subprocess
 import sys
@@ -15,6 +17,7 @@ import time
 import tkinter as tk
 import urllib.request
 from pathlib import Path
+from tkinter import ttk
 
 from ailang import Messages
 
@@ -43,6 +46,22 @@ def open_feature(name: str) -> None:
 
 def open_explorer() -> None:
     subprocess.Popen([sys.executable, "-m", "aitext.cli", "explorer"])
+
+
+def open_editor() -> None:
+    subprocess.Popen([sys.executable, "-m", "aitext.cli", "editor"])
+
+
+def open_terminal() -> None:
+    """A PowerShell window that says how to use 'ai'. bin goes on its PATH here too, in case the
+    PATH that setup changed hasn't reached this window's parent yet."""
+    bin_dir = Path(sys.executable).resolve().parents[2] / "bin"
+    hint = _("Type ai and what you want to do. For example:") + "\n  " + _("ai show the 5 biggest files in this folder")
+    script = "Write-Host '" + hint.replace("'", "''") + "' -ForegroundColor Cyan"
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    environment = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ.get("PATH", ""))
+    subprocess.Popen(["powershell.exe", "-NoExit", "-EncodedCommand", encoded], cwd=str(Path.home()),
+                     env=environment, creationflags=_new_console())
 
 
 def open_check() -> None:
@@ -86,8 +105,19 @@ class Guide:
         self.status = tk.Label(head, text=_("Checking the AI…"), font=FONT, background=BG, anchor="w")
         self.status.pack(fill="x", pady=(4, 0))
 
-        grid = tk.Frame(root, background=BG)
-        grid.pack(fill="both", expand=True, padx=14, pady=4)
+        # The cards scroll, so the window fits on smaller screens.
+        body = tk.Frame(root, background=BG)
+        body.pack(fill="both", expand=True, padx=14, pady=4)
+        canvas = tk.Canvas(body, background=BG, highlightthickness=0)
+        scroll = ttk.Scrollbar(body, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        grid = tk.Frame(canvas, background=BG)
+        inner = canvas.create_window(0, 0, window=grid, anchor="nw")
+        grid.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(inner, width=e.width))
+        root.bind_all("<MouseWheel>", lambda e: canvas.yview_scroll(int(-e.delta / 120), "units"))
         grid.columnconfigure((0, 1), weight=1, uniform="card")
         cards = [
             (_("AI chat"), _("Ask anything. It can also look at the screen, or answer from your own files."),
@@ -103,7 +133,15 @@ class Guide:
              _("Ctrl+Alt+V, or the Clipboard history icon"), _("Open"), lambda c: open_feature("clip")),
             (_("AI Explorer"), _("Finds files by what they are about, and summarises them or answers "
                                  "questions about them."),
-             _("The AI Explorer icon"), _("Open"), lambda c: open_explorer()),
+             _("The AI Explorer icon, or right-click a file: Summarise or ask with AI"), _("Open"),
+             lambda c: open_explorer()),
+            (_("AI Editor"), _("Say what you want done and the AI writes the PowerShell, batch or Python "
+                               "code. It explains code, fixes it, runs it, and fixes it again from the error."),
+             _("The AI Editor icon, or right-click a script: Open in AI Editor"), _("Open"),
+             lambda c: open_editor()),
+            (_("ai in the command line"), _("In Command Prompt or PowerShell, type ai and what you want to do: "
+                                            "the AI writes the command and runs it if you say y."),
+             _("e.g. ai show the 5 biggest files in this folder"), _("Try it"), lambda c: open_terminal()),
             (_("PC check"), _("Reads Windows' records and explains problems in plain words. It also tells "
                               "you by itself when something goes wrong."),
              _("The PC check icon (it also checks every hour)"), _("Check now"), lambda c: open_check()),
@@ -121,7 +159,11 @@ class Guide:
 
         threading.Thread(target=self._check, daemon=True).start()
         root.after(50, self._pump)
-        root.update_idletasks()   # in the middle of the screen
+        root.update_idletasks()   # as big as the cards, but no taller than the screen; in the middle
+        spare = root.winfo_reqheight() - canvas.winfo_reqheight()
+        canvas.configure(width=grid.winfo_reqwidth(),
+                         height=min(grid.winfo_reqheight(), root.winfo_screenheight() - spare - 100))
+        root.update_idletasks()
         x = (root.winfo_screenwidth() - root.winfo_reqwidth()) // 2
         y = (root.winfo_screenheight() - root.winfo_reqheight()) // 3
         root.geometry(f"+{max(0, x)}+{max(0, y)}")
@@ -134,8 +176,8 @@ class Guide:
                  anchor="w").grid(row=0, column=0, sticky="w", padx=12, pady=(10, 0))
         tk.Label(frame, text=what, font=FONT, background=CARD, anchor="w", justify="left",
                  wraplength=self.wrap).grid(row=1, column=0, sticky="w", padx=12)
-        tk.Label(frame, text=how, font=(FONT[0], 10), background=CARD, foreground=MUTED,
-                 anchor="w").grid(row=2, column=0, sticky="w", padx=12, pady=(4, 10))
+        tk.Label(frame, text=how, font=(FONT[0], 10), background=CARD, foreground=MUTED, anchor="w",
+                 justify="left", wraplength=self.wrap).grid(row=2, column=0, sticky="w", padx=12, pady=(4, 10))
         result = tk.Label(frame, text="", font=(FONT[0], 10), background=CARD, anchor="w", justify="left",
                           wraplength=self.wrap)
         result.grid(row=3, column=0, columnspan=2, sticky="w", padx=12)

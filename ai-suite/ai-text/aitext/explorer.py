@@ -128,7 +128,7 @@ def image_b64(path: Path) -> str:
 
 
 class Explorer:
-    def __init__(self, config: LlmConfig, start: Path | None = None) -> None:
+    def __init__(self, config: LlmConfig, start: Path | None = None, pick: Path | None = None) -> None:
         self.config = config
         self.calls: queue.Queue = queue.Queue()
         self.folder: Path | None = None
@@ -242,6 +242,10 @@ class Explorer:
         self.go(start or default, remember=False)
         self._selected()
         query_entry.focus_set()
+        if pick:   # from the right-click menu: that file, summarised
+            self.reveal(pick)
+            if self.current():
+                self.summarise()
 
     # --- the list -------------------------------------------------------------------------------
     def go(self, folder: Path, remember: bool = True) -> None:
@@ -507,4 +511,8 @@ def run_explorer(config: LlmConfig, start: str | None = None) -> int:
     if sys.platform == "win32":
         from . import win
         win.dpi_aware()
-    return Explorer(config, Path(start) if start else None).run()
+    path = Path(start) if start else None
+    # A file or folder given (the right-click menu): show it in its folder and summarise it.
+    if path and (path.is_file() or (path.is_dir() and path.parent != path)):
+        return Explorer(config, path.parent, pick=path).run()
+    return Explorer(config, path).run()

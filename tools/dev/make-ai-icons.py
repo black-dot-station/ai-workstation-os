@@ -82,6 +82,14 @@ def explorer() -> Image.Image:   # a folder and a magnifier
     return image
 
 
+def editor() -> Image.Image:     # code brackets and a cursor
+    image, draw = base("#4338ca")
+    draw.line([(390, 300), (210, 512), (390, 724)], fill=WHITE, width=84, joint="curve")
+    draw.line([(634, 300), (814, 512), (634, 724)], fill=WHITE, width=84, joint="curve")
+    draw.line([(560, 270), (464, 754)], fill="#a5b4fc", width=72)
+    return image
+
+
 def check() -> Image.Image:      # a heartbeat line
     image, draw = base("#dc2626")
     points = [(170, 540), (350, 540), (430, 330), (540, 760), (630, 440), (690, 540), (854, 540)]
@@ -99,7 +107,7 @@ def setup() -> Image.Image:      # a switch, turned on
 
 
 ICONS = {"ai-guide": guide, "ai-chat": chat, "ai-screen": screen, "ai-clip": clip,
-         "ai-explorer": explorer, "ai-check": check, "ai-setup": setup}
+         "ai-explorer": explorer, "ai-editor": editor, "ai-check": check, "ai-setup": setup}
 
 
 def main() -> int:

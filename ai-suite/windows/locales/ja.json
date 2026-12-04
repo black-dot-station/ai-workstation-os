@@ -125,12 +125,20 @@
   "Ask the AI anything (also Ctrl+Alt+C)": "AIになんでも聞けます（Ctrl+Alt+C でも）",
   "Clipboard history": "コピー履歴",
   "Find files by what they are about; summarise them or ask about them": "ファイルを中身の意味で探して、要約したり質問したりします",
-  "Icons           on the desktop: What the AI can do, AI chat, Screen text, Clipboard history, AI Explorer, PC check, AI setup": "アイコン        デスクトップに: AIでできること、AIチャット、画面の文字、コピー履歴、AIエクスプローラー、PCの調子、AIセットアップ",
   "PC check": "PCの調子",
   "Read the last day of Windows records and explain the problems": "Windowsの1日分の記録を読んで、困ったことを説明します",
   "Read, translate or explain the text in a part of the screen (also Ctrl+Alt+S)": "画面の一部の文字を読む・訳す・説明する（Ctrl+Alt+S でも）",
   "Screen text": "画面の文字",
   "What each AI feature does, and how to start it": "AIの機能でできることと、使い方",
   "What the AI can do": "AIでできること",
-  "What you copied earlier, found by meaning (also Ctrl+Alt+V)": "前にコピーしたものを、意味で探せます（Ctrl+Alt+V でも）"
+  "What you copied earlier, found by meaning (also Ctrl+Alt+V)": "前にコピーしたものを、意味で探せます（Ctrl+Alt+V でも）",
+  "AI Editor": "AIエディタ",
+  "Added \"Summarise or ask with AI\" and \"Open in AI Editor\" to the right-click menu": "右クリックのメニューに「AIで要約・質問」と「AIエディタで開く」を足しました",
+  "Added the \"ai\" command to Command Prompt and PowerShell (in windows opened from now on)": "コマンドプロンプトとPowerShellに「ai」コマンドを足しました（これから開く窓で使えます）",
+  "Command line    ai <what you want to do> (the AI writes the command); <command> | ai explains the output": "コマンド        ai <やりたいこと>（AIがコマンドを作ります）、<コマンド> | ai で出力を説明",
+  "Icons           on the desktop: What the AI can do, AI chat, Screen text, Clipboard history, AI Explorer, AI Editor, PC check, AI setup": "アイコン        デスクトップに: AIでできること、AIチャット、画面の文字、コピー履歴、AIエクスプローラー、AIエディタ、PCの調子、AIセットアップ",
+  "Open in AI Editor": "AIエディタで開く",
+  "Right-click     a file or folder: Summarise or ask with AI; a script: Open in AI Editor": "右クリック      ファイルやフォルダ:「AIで要約・質問」、スクリプト:「AIエディタで開く」",
+  "Say what you want and the AI writes the PowerShell, batch or Python code; it explains, fixes and runs it": "やりたいことを書くと、AIがPowerShell・バッチ・Pythonのコードを書きます。説明、直す、実行もできます",
+  "Summarise or ask with AI": "AIで要約・質問"
 }

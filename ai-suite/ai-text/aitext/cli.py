@@ -1,4 +1,4 @@
-"""aitext proof | tr | ask | read | hotkeys | open | guide | explorer"""
+"""aitext proof | tr | ask | read | hotkeys | open | guide | explorer | editor"""
 
 from __future__ import annotations
 
@@ -88,6 +88,11 @@ def cmd_explorer(args) -> int:
     return run_explorer(_config(args), args.folder)
 
 
+def cmd_editor(args) -> int:
+    from .editor import run_editor
+    return run_editor(_config(args), args.file)
+
+
 def hotkey_default(name: str, default: str) -> str:
     """A hotkey from the user environment variable AISUITE_KEY_<name>, else the default."""
     return os.environ.get(f"AISUITE_KEY_{name}", "").strip() or default
@@ -156,9 +161,14 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_guide)
 
     p = sub.add_parser("explorer", help="AI Explorer: find files by meaning, summarise them, ask about them")
-    p.add_argument("folder", nargs="?", help="the folder to open (default: Documents)")
+    p.add_argument("folder", nargs="?", help="the folder to open (default: Documents), or a file to summarise")
     common(p)
     p.set_defaults(func=cmd_explorer)
+
+    p = sub.add_parser("editor", help="AI Editor: scripts and text, with the AI writing, explaining and fixing code")
+    p.add_argument("file", nargs="?")
+    common(p)
+    p.set_defaults(func=cmd_editor)
 
     args = parser.parse_args(argv)
     try:
