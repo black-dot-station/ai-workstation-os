@@ -37,25 +37,43 @@ def kind_for(path: Path | None) -> str:
     return next((k.key for k in KINDS.values() if suffix in k.exts), "text" if path else "powershell")
 
 
-# The prompts. {language} is the display language, {kind} what Kind.prompt says.
-WRITE_PROMPT = ("Write {kind} for Windows that does this: {request}\n"
+# What the model gets wrong without being told, per Kind.prompt or shell (see prompt()). The
+# Downloads folder above all: the model reaches for [Environment]::GetFolderPath('MyDownloads'),
+# which doesn't exist, and "fixes" it with other names that don't either, or with Documents.
+HINTS = {
+    "a Windows PowerShell 5.1 script": (
+        "It runs in Windows PowerShell 5.1: use only commands, parameters and .NET members that exist there. "
+        "The user's Downloads folder is (Join-Path $env:USERPROFILE 'Downloads'): "
+        "[Environment]::GetFolderPath has no value for Downloads.\n"),
+    "Windows PowerShell 5.1": (
+        "Use only commands and parameters that exist in Windows PowerShell 5.1. "
+        "The user's Downloads folder is (Join-Path $env:USERPROFILE 'Downloads').\n"),
+    "a Windows batch file for cmd.exe": "The user's Downloads folder is \"%USERPROFILE%\\Downloads\".\n",
+    "cmd.exe (Command Prompt)": "The user's Downloads folder is \"%USERPROFILE%\\Downloads\".\n",
+    "a Python 3 script": "The user's Downloads folder is Path.home() / \"Downloads\".\n",
+}
+
+# The prompts. {language} is the display language, {kind} what Kind.prompt says, {hint} its HINTS.
+WRITE_PROMPT = ("Write {kind} for Windows that does this: {request}\n{hint}"
                 "Reply with the complete code in one code block, then one or two short sentences in {language} "
                 "saying how to use it. Write the comments in the code in {language}. "
                 "Don't delete or change anything the request doesn't ask for.")
 TEXT_PROMPT = ("Write this in {language}: {request}\n"
                "Reply with the text in one code block, then nothing else.")
 EDIT_PROMPT = ("Here is {kind}:\n```\n{code}\n```\n"
-               "Change it like this: {request}\n"
+               "Change it like this: {request}\n{hint}"
                "Reply with the whole changed code (only the part shown above) in one code block, then one or two "
                "short sentences in {language} saying what you changed.")
-FIX_PROMPT = ("Find and fix the mistakes in this {kind}.\n```\n{code}\n```\n{ran}"
+FIX_PROMPT = ("Find and fix the mistakes in this {kind}.\n```\n{code}\n```\n{ran}{hint}"
+              "Keep what the code is for: don't make an error go away by using another folder, file or command "
+              "that does something else.\n"
               "Reply with the whole corrected code in one code block, then a short list in {language} of what "
               "you fixed. If nothing needs fixing, return the code unchanged and say so.")
 RAN = "When it ran, it printed this (exit code {code}):\n```\n{output}\n```\n"
 EXPLAIN_PROMPT = ("Explain in {language}, briefly and step by step, what this {kind} does, for someone who has "
                   "never written code. Say clearly if it deletes files, changes settings, downloads things or "
                   "needs administrator rights.\n```\n{code}\n```")
-COMMAND_PROMPT = ("Turn the request into one {shell} command for Windows: {request}\n"
+COMMAND_PROMPT = ("Turn the request into one {shell} command for Windows: {request}\n{hint}"
                   "Reply with the command in one code block, then one short sentence in {language} saying what it "
                   "does. If the request can be met by only reading or listing, don't change anything. "
                   "If the command deletes or changes things, say so.")
@@ -84,7 +102,8 @@ def fit(code: str, like: str) -> str:
 
 
 def prompt(template: str, **values) -> str:
-    return template.format(language=language_name(), **values)
+    hint = HINTS.get(values.get("kind") or values.get("shell") or "", "")
+    return template.format(language=language_name(), hint=hint, **values)
 
 
 def risks(code: str) -> list[str]:

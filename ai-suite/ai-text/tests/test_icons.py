@@ -25,6 +25,9 @@ def test_explorer_lists_folders_first_and_skips_hidden_files(tmp_path):
     (tmp_path / "A.txt").write_text("xyz", encoding="utf-8")
     (tmp_path / "zfolder").mkdir()
     (tmp_path / ".hidden").write_text("", encoding="utf-8")
+    if os.name == "nt":   # on Windows a file is hidden by its attribute, not by a leading dot
+        import ctypes
+        ctypes.windll.kernel32.SetFileAttributesW(str(tmp_path / ".hidden"), 2)   # FILE_ATTRIBUTE_HIDDEN
     (tmp_path / "~$draft.docx").write_text("", encoding="utf-8")
     items = explorer.list_folder(tmp_path)
     assert [(p.name, is_dir) for p, is_dir, _m, _s in items] == [("zfolder", True), ("A.txt", False), ("b.txt", False)]

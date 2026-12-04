@@ -34,12 +34,26 @@ FILES_SYSTEM = (
 )
 
 IMAGE_PROMPTS = {
-    "ocr": "Write out the text in the image exactly as it is. Keep the line breaks and layout as close to the "
-           "original as you can, and don't add any explanation or preamble.",
+    "ocr": "Write out the text in the image exactly as it is, character for character. Don't correct spelling, "
+           "grammar or wording, even where the text looks wrong. Keep the line breaks and layout as close to "
+           "the original as you can, and don't add any explanation or preamble.",
     "translate": "Read the text in the image. {translation} Write only the translation.",
     "explain": "Briefly describe in {language} what the image shows. If there is an error or a warning, "
                "say what it means and what to do next.",
 }
+
+
+_BOLD = re.compile(r"\*\*(.+?)\*\*|__(.+?)__")
+_HEADING = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]+", re.M)
+_BULLET = re.compile(r"^([ \t]*)[*-][ \t]+", re.M)
+
+
+def plain_text(answer: str) -> str:
+    """A model's answer for a plain text box, where Markdown shows as is: ** and # go, and * or -
+    bullets become •."""
+    text = _BOLD.sub(lambda m: m.group(1) or m.group(2), answer)
+    text = _HEADING.sub("", text)
+    return _BULLET.sub(lambda m: m.group(1) + "• ", text)
 
 
 def chat_system() -> str:
@@ -54,11 +68,20 @@ def image_prompt(mode: str) -> str:
     return IMAGE_PROMPTS[mode].format(language=language_name(), translation=translate_instruction())
 
 
-def png_base64(image, max_side: int = 1600) -> str:
-    """A Pillow image as base64 PNG, shrunk so the longest side is at most max_side."""
-    if max(image.size) > max_side:
-        scale = max_side / max(image.size)
-        image = image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))))
+def png_base64(image, max_side: int = 1600, strip: int = 300) -> str:
+    """A Pillow image as base64 PNG, shrunk so the longest side is at most max_side. A thin one (a line
+    or two dragged around on the screen: shorter side under strip) is instead enlarged up to 3 times,
+    to at most twice max_side, because the model misreads small text, digits above all ("3時" as "2時"
+    on a 4K screen); it stays small in pixels all the same."""
+    longest = max(image.size)
+    if min(image.size) < strip:
+        scale = min(3.0, 2 * max_side / longest)
+    else:
+        scale = min(1.0, max_side / longest)
+    if abs(scale - 1.0) > 0.05:
+        from PIL import Image
+        image = image.resize((max(1, round(image.width * scale)), max(1, round(image.height * scale))),
+                             Image.LANCZOS if scale > 1 else Image.BICUBIC)
     buffer = io.BytesIO()
     image.convert("RGB").save(buffer, format="PNG", optimize=False)
     return base64.b64encode(buffer.getvalue()).decode("ascii")

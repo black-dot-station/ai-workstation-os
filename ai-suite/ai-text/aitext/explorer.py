@@ -135,6 +135,7 @@ class Explorer:
         self.history: list[Path] = []
         self.rows: dict[str, dict] = {}     # tree item -> {"path", "dir", "snippet"}
         self.busy = False
+        self.answer_about: Path | None = None   # the file or folder the answer box is about
 
         root = self.root = tk.Tk()
         root.title(_("AI Explorer"))
@@ -155,7 +156,7 @@ class Explorer:
         self.path_var = tk.StringVar()
         path_entry = tk.Entry(top, textvariable=self.path_var, font=FONT)
         path_entry.pack(side="left", fill="x", expand=True)
-        path_entry.bind("<Return>", lambda e: self.go(Path(self.path_var.get().strip('" '))))
+        path_entry.bind("<Return>", lambda e: self.go(Path(self.path_var.get().strip().strip('"').strip())))
         search_bar = tk.Frame(root)
         search_bar.pack(fill="x", padx=10, pady=(0, 6))
         tk.Label(search_bar, text=_("Search by meaning:"), font=FONT).pack(side="left")
@@ -317,8 +318,12 @@ class Explorer:
                 break
 
     def _selected(self) -> None:
-        # The answer stays: following a file it cites must not wipe it.
         row = self.current()
+        # A summary or answer about one file or folder goes when something else is picked. An answer
+        # from all the files stays: following a file it cites must not wipe it.
+        if self.answer_about is not None and (not row or row["path"] != self.answer_about):
+            self.answer_about = None
+            self.answer_clear()
         if not row:
             self.name.config(text=_("Nothing selected"))
             self.detail.config(text=_("Pick a file to summarise it or ask about it. With nothing picked, "
@@ -412,7 +417,11 @@ class Explorer:
             return summary + ("\n\n" + _("(A long file: this is about its first part.)") if cut else "")
 
         self.answer_clear()
-        self.background(_("Summarising… ({model})", model=self.config.model), work, lambda r: self.write(r))
+        self.answer_about = path
+        def done(summary: str) -> None:
+            if self.answer_about == path:   # not if something else was picked meanwhile
+                self.write(assist.plain_text(summary) + "\n\n")
+        self.background(_("Summarising… ({model})", model=self.config.model), work, done)
 
     def ask(self) -> None:
         question = self.question.get().strip()
@@ -441,7 +450,7 @@ class Explorer:
         def done(result) -> None:
             answer, sources = result
             self.write(_("Q: {question}", question=question) + "\n", "note")
-            self.write(answer + "\n")
+            self.write(assist.plain_text(answer) + "\n")
             for n, source in sources:
                 self.write(f"  [{n}] ", "note")
                 self.write(source, "link")
@@ -449,6 +458,8 @@ class Explorer:
             self.write("\n")
 
         self.question.delete(0, "end")
+        # About this file or folder; asked of all the files, the answer stays while its sources are followed.
+        self.answer_about = row["path"] if row else None
         self.background(_("Thinking… ({model})", model=self.config.model), work, done)
 
     def search(self) -> None:

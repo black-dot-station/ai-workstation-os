@@ -199,6 +199,16 @@ function Get-SuiteProcesses {
     return @($mine + $children | Sort-Object ProcessId -Unique)
 }
 
+function Stop-SuiteTask([string]$Name) {
+    <# One tool: its task, and its processes (the stub Task Scheduler started and the real Python
+       under it; both have 'launch.pyw <name>' on their command line). #>
+    Stop-ScheduledTask -TaskPath $TaskPath -TaskName $Name -ErrorAction SilentlyContinue
+    $pattern = 'launch\.pyw"?\s+' + [regex]::Escape($Name) + '\s'
+    $procs = @(Get-SuiteProcesses | Where-Object { $_.CommandLine -match $pattern })
+    foreach ($p in $procs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+    foreach ($p in $procs) { Wait-Process -Id $p.ProcessId -Timeout 5 -ErrorAction SilentlyContinue }
+}
+
 # Where the LLM runs: AISUITE_LLM_URL (this window or the user's setting), else Ollama on this PC.
 function Get-LlmUrl {
     foreach ($value in @($env:AISUITE_LLM_URL, [Environment]::GetEnvironmentVariable('AISUITE_LLM_URL', 'User'))) {

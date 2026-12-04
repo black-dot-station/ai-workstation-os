@@ -33,6 +33,21 @@ def test_the_kind_follows_the_file():
     assert "-NonInteractive" in coding.run_command(Path("x.ps1"), "powershell")
 
 
+def test_the_prompt_says_where_downloads_is():
+    ps = coding.prompt(coding.WRITE_PROMPT, kind="a Windows PowerShell 5.1 script", request="list Downloads")
+    assert "(Join-Path $env:USERPROFILE 'Downloads')" in ps and "{hint}" not in ps
+    py = coding.prompt(coding.FIX_PROMPT, kind="a Python 3 script", code="x", ran="y")
+    assert 'Path.home() / "Downloads"' in py and "another folder" in py
+
+
+def test_powershell_errors_are_counted_even_with_exit_code_0():
+    output = ("Get-ChildItem : Cannot find path 'C:\\x'\nAt line:1 char:1\n"
+              "    + CategoryInfo          : ObjectNotFound: (C:\\x:String) [Get-ChildItem], ItemNotFoundException\n"
+              "    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetChildItemCommand\n")
+    assert editor.error_count("powershell", output) == 1
+    assert editor.error_count("powershell", "ok\n") == 0 and editor.error_count("cmd", output) == 0
+
+
 def test_files_keep_their_encoding_and_line_ends(tmp_path):
     path = tmp_path / "s.ps1"
     path.write_bytes(b"\xef\xbb\xbf" + "Write-Host 'こんにちは'\r\n".encode("utf-8"))

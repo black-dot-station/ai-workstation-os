@@ -53,6 +53,21 @@ def test_png_base64_shrinks_big_images():
     assert image.size == (1600, 400) and image.format == "PNG"
 
 
+def test_png_base64_enlarges_a_line_of_text():
+    def size(width, height):
+        data = assist.png_base64(Image.new("RGB", (width, height), "white"))
+        return Image.open(io.BytesIO(base64.b64decode(data))).size
+    assert size(1055, 66) == (3165, 198)      # one line on a 4K screen
+    assert size(500, 40) == (1500, 120)       # at most 3 times
+    assert size(4000, 200) == (3200, 160)     # a long one, to twice max_side
+    assert size(1000, 750) == (1000, 750)     # a picture stays as it is
+
+
+def test_plain_text_drops_markdown():
+    assert assist.plain_text("**概要**: x\n* a\n  - b\n## 見出し\nGet-ChildItem *.txt") == \
+        "概要: x\n• a\n  • b\n見出し\nGet-ChildItem *.txt"
+
+
 def test_read_image_sends_the_image(server):
     url, seen, state = server
     state["answer"] = "<think>x</think>エラー 0x80070005"

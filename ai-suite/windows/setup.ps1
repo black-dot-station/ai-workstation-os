@@ -213,6 +213,10 @@ if ($NoTasks) {
     }
     if (-not $NoStart) {
         foreach ($task in Get-SuiteTasks | Where-Object { $_.Trigger -eq 'logon' }) {
+            # A tool still running from before this setup runs the old code (Start-ScheduledTask
+            # does nothing to a running task), so it is stopped first. Not the Ollama server:
+            # restarting it would only unload the models.
+            if ($task.Name -ne 'ollama') { Stop-SuiteTask $task.Name }
             Start-ScheduledTask -TaskPath $TaskPath -TaskName $task.Name -ErrorAction SilentlyContinue
         }
         Write-Ok (T 'Started the resident tools.')

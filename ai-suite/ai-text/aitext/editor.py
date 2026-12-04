@@ -21,6 +21,7 @@ from tkinter import font as tkfont
 
 from ailang import Messages
 
+from .assist import plain_text
 from .coding import (EDIT_PROMPT, EXPLAIN_PROMPT, FIX_PROMPT, KINDS, MAX_CODE, RAN, TEXT_PROMPT, WRITE_PROMPT,
                      fit, kind_for, output_encoding, prompt, risks, run_command, split_answer)
 from .llm import LlmConfig, chat_messages
@@ -78,6 +79,27 @@ def encode(text: str, encoding: str, bom: bool, crlf: bool) -> bytes:
 
 def scratch_dir() -> Path:
     return Path(os.environ.get("LOCALAPPDATA", Path.home())) / "aisuite" / "editor"
+
+
+def documents_dir() -> Path:
+    """Where Open and Save as start for a new file: Documents (also when OneDrive keeps it), not the
+    folder the editor was started in (C:\\aisuite from the desktop icon)."""
+    home = Path(os.environ.get("USERPROFILE") or Path.home())
+    onedrive = os.environ.get("OneDrive")
+    for base in (home, Path(onedrive) if onedrive else None):
+        if base and (base / "Documents").is_dir():
+            return base / "Documents"
+    return home
+
+
+# Windows PowerShell prints each error with this line, also when the script goes on and ends with
+# exit code 0.
+PS_ERROR = re.compile(r"^\s*\+\s*FullyQualifiedErrorId\s*:", re.M)
+
+
+def error_count(kind: str, output: str) -> int:
+    """How many errors a run printed that its exit code doesn't show (PowerShell only)."""
+    return len(PS_ERROR.findall(output)) if kind == "powershell" else 0
 
 
 class Editor:
@@ -226,6 +248,7 @@ class Editor:
         self.text.delete("1.0", "end")
         self.text.edit_reset()
         self.text.edit_modified(False)
+        self._fresh_output()
         kind = self.kind
         self.encoding, self.bom = new_file_format(kind)
         self.crlf = sys.platform == "win32"
@@ -235,7 +258,8 @@ class Editor:
     def open(self) -> None:
         if not self._unsaved_ok():
             return
-        name = filedialog.askopenfilename(parent=self.root, filetypes=self._filetypes())
+        name = filedialog.askopenfilename(parent=self.root, filetypes=self._filetypes(),
+                                          initialdir=str(self.path.parent if self.path else documents_dir()))
         if name:
             self.load(Path(name))
 
@@ -250,6 +274,7 @@ class Editor:
         self.text.insert("1.0", text)
         self.text.edit_reset()
         self.text.edit_modified(False)
+        self._fresh_output()
         self._set_kind(kind_for(path))
         self._title()
         self.text.mark_set("insert", "1.0")
@@ -282,6 +307,7 @@ class Editor:
     def save_as(self) -> bool:
         name = filedialog.asksaveasfilename(parent=self.root, defaultextension=KINDS[self.kind].ext,
                                             filetypes=self._filetypes(),
+                                            initialdir=str(self.path.parent if self.path else documents_dir()),
                                             initialfile=self.path.name if self.path else
                                             _("script") + KINDS[self.kind].ext)
         if not name:
@@ -346,6 +372,12 @@ class Editor:
         self.output.delete("1.0", "end")
         self.output.config(state="disabled")
 
+    def _fresh_output(self) -> None:
+        """A new or another file: the output and the AI's notes about the last one go."""
+        self.last_run = None
+        self.fix_run_button.config(state="disabled")
+        self._clear_output(_("Output and the AI's notes"))
+
     def _write(self, text: str, tag: str = "") -> None:
         self.output.config(state="normal")
         self.output.insert("end", text, tag)
@@ -403,10 +435,14 @@ class Editor:
 
     def _replace(self, start: str, end: str, code: str) -> None:
         self.text.config(state="normal")
+        # One Ctrl+Z undoes the whole change: with automatic separators Tk would put one between
+        # the delete and the insert, and the first Ctrl+Z would leave the editor empty.
+        self.text.config(autoseparators=False)
         self.text.edit_separator()
         self.text.delete(start, end)
         self.text.insert(start, code)
         self.text.edit_separator()
+        self.text.config(autoseparators=True)
         self.text.tag_remove("ai", "1.0", "end")
         self.text.tag_add("ai", start, f"{start}+{len(code)}c")
         self.text.edit_modified(True)
@@ -440,11 +476,11 @@ class Editor:
                 return
             new, notes = split_answer(answer)
             if new is None:   # no code came back: show the answer, change nothing
-                self._note(answer)
+                self._note(plain_text(answer))
                 return
             self._replace(start, end, fit(new, code))
             self.request.delete(0, "end")
-            self._note(notes or _("Done."))
+            self._note(plain_text(notes) or _("Done."))
             self._note(_("The AI's code is shaded blue. Ctrl+Z puts back what was there."))
             self._warn_risks(new)
             self.status.config(text=_("Done ({model})", model=self.config.model))
@@ -461,7 +497,7 @@ class Editor:
         def done(answer, error) -> None:
             self._busy(None)
             self._clear_output(_("What the code does"))
-            self._note(_("Error: {error}", error=error) if error else answer, "warn" if error else "")
+            self._note(_("Error: {error}", error=error) if error else plain_text(answer), "warn" if error else "")
             self._warn_risks(code)
             self.status.config(text=_("Done ({model})", model=self.config.model))
         self._ask(prompt(EXPLAIN_PROMPT, kind=KINDS[self.kind].prompt, code=code), done)
@@ -492,14 +528,14 @@ class Editor:
                 return
             new, notes = split_answer(answer)
             if new is None:
-                self._note(answer)
+                self._note(plain_text(answer))
                 return
             if new.strip() != code.strip():
                 self._replace(start, end, fit(new, code))
-                self._note(notes or _("Fixed."))
+                self._note(plain_text(notes) or _("Fixed."))
                 self._note(_("The AI's code is shaded blue. Ctrl+Z puts back what was there."))
             else:
-                self._note(notes or _("The AI found nothing to fix."))
+                self._note(plain_text(notes) or _("The AI found nothing to fix."))
             self._warn_risks(new)
             self.status.config(text=_("Done ({model})", model=self.config.model))
         self._ask(prompt(FIX_PROMPT, kind=KINDS[self.kind].prompt, code=code, ran=ran), done)
@@ -572,7 +608,13 @@ class Editor:
         self.stop_button.config(state="disabled")
         self.last_run = (code, output, exit_code)
         self.fix_run_button.config(state="normal")
-        if exit_code == 0:
+        errors = error_count(self.kind, output)
+        if exit_code == 0 and errors:
+            self._note("\n" + _("It went on, but {n} error(s) came up, so what it printed may be wrong. "
+                                "\"Fix the error with AI\" sends the code and this output to the AI.", n=errors),
+                       "warn")
+            self.status.config(text=_("Finished with {n} error(s).", n=errors))
+        elif exit_code == 0:
             self._note("\n" + _("Finished."))
             self.status.config(text=_("Finished."))
         else:
